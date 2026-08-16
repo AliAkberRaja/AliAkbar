@@ -6,6 +6,112 @@ const SILVER = "#bbc7c6";
 const MIST = "#edfffe";
 const LAVENDER = "#fde9ff";
 
+// Tracks the element's position in the viewport as the page scrolls and turns
+// that into a 0-1 progress value — driven directly by scroll position (not a
+// one-shot trigger), so scrolling back up naturally reverses the animation.
+function useScrollProgress(startAt = 0.9, endAt = 0.4) {
+  const ref = useRef(null);
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+      setProgress(1);
+      return;
+    }
+
+    let raf = null;
+
+    function measure() {
+      raf = null;
+      const rect = el.getBoundingClientRect();
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      const start = vh * startAt;
+      const end = vh * endAt;
+      const next = (start - rect.top) / (start - end);
+      setProgress(Math.min(1, Math.max(0, next)));
+    }
+
+    function schedule() {
+      if (raf === null) raf = requestAnimationFrame(measure);
+    }
+
+    measure();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      if (raf !== null) cancelAnimationFrame(raf);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [startAt, endAt]);
+
+  return [ref, progress];
+}
+
+function KineticReveal() {
+  const [ref, progress] = useScrollProgress();
+
+// Text moves toward the center, meets, then continues outward.
+const shift = (progress - 0.8) * 700;
+
+// Fade in → stay visible longer → slowly fade out.
+const opacity =
+  progress < 0.8
+    ? progress / 0.8
+    : progress < 0.92
+      ? 1
+      : Math.max(
+          0,
+          1 - Math.pow((progress - 0.92) / 0.08, 0.7)
+        );
+  return (
+    <div
+      ref={ref}
+      className="w-full flex flex-col items-center justify-center gap-0 pt-0 pb-16 md:pb-20 overflow-hidden"
+    >
+      {/* Analysis */}
+      <div
+  className="font-display font-medium whitespace-nowrap"
+  style={{
+    fontSize: "clamp(4.4rem, 9vw, 8.5rem)",
+    letterSpacing: "-0.03em",
+
+    background: "var(--gradient-aurora)",
+    WebkitBackgroundClip: "text",
+    WebkitTextFillColor: "transparent",
+    backgroundClip: "text",
+
+    transform: `translateX(${-shift}px)`,
+    opacity,
+    willChange: "transform, opacity",
+  }}
+>
+  Analysis
+</div>
+
+      {/* Before Decision */}
+      <div
+        className="font-display font-medium whitespace-nowrap"
+        style={{
+          fontSize: "clamp(4.4rem, 9vw, 8.5rem)",
+          letterSpacing: "-0.03em",
+          
+          transform: `translateX(${shift}px)`,
+          background: "var(--gradient-aurora)",
+WebkitBackgroundClip: "text",
+WebkitTextFillColor: "transparent",
+          opacity,
+          willChange: "transform, opacity",
+        }}
+      >
+        Before Decision
+      </div>
+    </div>
+  );
+}
 function useInView() {
   const ref = useRef(null);
   const [inView, setInView] = useState(false);
@@ -38,8 +144,10 @@ export default function About() {
   const [ref, inView] = useInView();
 
   return (
-    <section id="about" className="w-full py-24 md:py-32" style={{ background: ABYSS, color: PLATINUM }}>
+    <section id="about" className="w-full pt-0 pb-10 md:pt0 md:pb-20" style={{ background: ABYSS, color: PLATINUM }}>
+      <KineticReveal />
       <div ref={ref} className="max-w-[1440px] mx-auto px-6 md:px-10">
+        
         <div className="grid grid-cols-1 md:grid-cols-12 gap-14 md:gap-10 items-start">
           <div className={`fade-up ${inView ? "in" : ""} md:col-span-5`}>
             <div className="label-caps text-[12px] mb-5 flex items-center gap-2" style={{ color: SILVER }}>
@@ -91,6 +199,8 @@ export default function About() {
           </div>
         </div>
       </div>
+
+      
     </section>
   );
 }
