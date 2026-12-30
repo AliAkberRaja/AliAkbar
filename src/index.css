@@ -988,6 +988,202 @@ textarea.field-input {
   }
 }
 
+/* ───────────── Chat assistant ───────────── */
+
+.chat-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--gradient-aurora);
+  color: var(--btn-primary-text);
+  transition: transform 0.45s var(--ease-out);
+}
+.chat-fab:hover {
+  transform: translate3d(0, -3px, 0);
+}
+
+/* The WhatsApp button moves up to sit above the chat launcher, and hides while the panel is open. */
+.has-chat .whatsapp-fab {
+  bottom: 88px;
+}
+.chat-open .whatsapp-fab {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.chat-panel {
+  position: fixed;
+  right: 12px;
+  bottom: 88px;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  width: min(390px, calc(100vw - 24px));
+  height: min(560px, calc(100vh - 112px));
+  height: min(560px, calc(100svh - 112px));
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--color-liquid-kelp);
+  border: 1px solid rgb(var(--ink-rgb) / 0.14);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(0, 16px, 0) scale(0.98);
+  transform-origin: bottom right;
+  transition: opacity 0.3s ease, transform 0.45s var(--ease-out), visibility 0s linear 0.45s;
+}
+.chat-panel.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 0.3s ease, transform 0.45s var(--ease-out), visibility 0s linear 0s;
+}
+
+.chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 18px 16px 20px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.chat-messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 20px;
+}
+
+.chat-bubble {
+  max-width: 88%;
+  padding: 11px 14px;
+  border-radius: 16px;
+  font-size: 0.925rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-bubble.is-assistant {
+  align-self: flex-start;
+  border-bottom-left-radius: 6px;
+  background: rgb(var(--ink-rgb) / 0.07);
+  color: var(--color-liquid-mist);
+}
+.chat-bubble.is-user {
+  align-self: flex-end;
+  border-bottom-right-radius: 6px;
+  background: var(--color-aqua);
+  color: var(--color-liquid-abyss);
+}
+
+.chat-suggestion {
+  padding: 9px 13px;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  text-align: left;
+  color: var(--color-liquid-mist);
+  border: 1px solid rgb(var(--ink-rgb) / 0.16);
+  transition: border-color 0.3s ease, color 0.3s ease, background 0.3s ease;
+}
+.chat-suggestion:hover {
+  border-color: var(--color-aqua);
+  color: var(--color-aqua);
+  background: rgb(var(--accent-rgb) / 0.06);
+}
+
+@keyframes chatTyping {
+  0%, 60%, 100% { opacity: 0.25; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-3px); }
+}
+.chat-typing {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 1.2em;
+}
+.chat-typing span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: chatTyping 1.2s ease-in-out infinite;
+}
+.chat-typing span:nth-child(2) { animation-delay: 0.15s; }
+.chat-typing span:nth-child(3) { animation-delay: 0.3s; }
+
+.chat-footer {
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--hairline);
+}
+.chat-form {
+  display: flex;
+  gap: 8px;
+}
+.chat-input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--color-platinum);
+  background: rgb(var(--deep-rgb) / 0.6);
+  border: 1px solid rgb(var(--ink-rgb) / 0.14);
+  transition: border-color 0.3s ease;
+}
+.chat-input::placeholder {
+  color: rgb(var(--muted-rgb) / 0.6);
+}
+.chat-input:focus {
+  outline: none;
+  border-color: var(--color-aqua);
+}
+.chat-send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  flex-shrink: 0;
+  border-radius: 6px;
+  background: var(--color-aqua);
+  color: var(--color-liquid-abyss);
+  transition: opacity 0.3s ease, transform 0.3s var(--ease-out);
+}
+.chat-send:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.chat-send:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+@media (min-width: 768px) {
+  .chat-fab {
+    right: 28px;
+    bottom: 28px;
+  }
+  .chat-panel {
+    right: 28px;
+    bottom: 100px;
+    height: min(580px, calc(100vh - 132px));
+    height: min(580px, calc(100svh - 132px));
+  }
+  .has-chat .whatsapp-fab {
+    bottom: 100px;
+  }
+}
+
 /* ───────────── Reduced motion ───────────── */
 
 @media (prefers-reduced-motion: reduce) {
@@ -1005,6 +1201,7 @@ textarea.field-input {
   .status-dot,
   .scroll-cue-line::after,
   .pipe-step,
+  .chat-typing span,
   .mode-caption {
     animation: none !important;
   }

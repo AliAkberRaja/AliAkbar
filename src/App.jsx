@@ -9,6 +9,7 @@ import About from './about';
 import Experience from './experience';
 import TechStack from './tech-stack';
 import Contact, { Footer, WhatsAppButton } from './contact';
+import Chatbot from './chatbot';
 import { useSpotlight } from './motion';
 
 function App() {
@@ -33,6 +34,7 @@ function App() {
       </main>
       <Footer />
       <WhatsAppButton />
+      <Chatbot />
     </>
   );
 }

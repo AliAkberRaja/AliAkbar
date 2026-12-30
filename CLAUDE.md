@@ -16,7 +16,7 @@ The owner wants this file to carry the project's history so that a fresh clone g
 
 ## Structure
 
-Page order is set in `src/App.jsx`: Hero, Marquee, Problems, Services, Work, Testimonials, Process, About, Experience, Toolbox, FAQ, Contact, Footer, floating WhatsApp button.
+Page order is set in `src/App.jsx`: Hero, Marquee, Problems, Services, Work, Testimonials, Process, About, Experience, Toolbox, FAQ, Contact, Footer, floating WhatsApp button, chat assistant.
 
 | File | Holds |
 |---|---|
@@ -36,6 +36,9 @@ Page order is set in `src/App.jsx`: Hero, Marquee, Problems, Services, Work, Tes
 | `src/experience.jsx` | Scroll-filled timeline, education, certifications. |
 | `src/tech-stack.jsx` | Toolbox grouped by area. |
 | `src/contact.jsx` | Contact form, direct links, `Footer`, `WhatsAppButton`. |
+| `src/chatbot.jsx` | Chat widget. Hidden unless `GET /api/chat` reports a key is configured. |
+| `api/chat.js` | Vercel serverless function that calls the model. CommonJS, no dependencies. |
+| `api/_knowledge.js` | The assistant's system prompt: its rules and everything it knows about Ali. |
 | `src/supabase.js` | REST calls: `saveEnquiry`, `getTestimonials`, `hasDatabase`. |
 | `supabase/schema.sql` | Tables and row-level security policies. |
 | `inspo/DESIGN.md` | The design reference the site follows. |
@@ -77,6 +80,14 @@ The visual system is "Auros" in `inspo/DESIGN.md`. Read it before any visual cha
 - `enquiries`: visitors can insert, nobody can read through the public key. `testimonials`: public read where `approved = true`. Ali manages both in the Supabase dashboard.
 - `vite.config.js` fills `%SITE_URL%` in `index.html` from `SITE_URL` or Vercel's `VERCEL_PROJECT_PRODUCTION_URL`, and removes those lines when neither is set.
 
+## Chat assistant
+
+- Ali chose a free Google Gemini key over Claude (2026-12-30). `api/chat.js` uses the OpenAI-style chat-completions format against Gemini's compatible endpoint, so another provider needs only `CHAT_BASE_URL`, `CHAT_MODEL` and `CHAT_API_KEY`. Default model `gemini-3.8-flash`, which Google's pricing page listed as free-tier on 2026-12-30.
+- The key is server-side only (`CHAT_API_KEY` or `GEMINI_API_KEY`, never `VITE_`-prefixed).
+- **`api/_knowledge.js` duplicates site content by hand.** When a project, service, figure or contact detail changes in `src/`, update it there too. The same content rule applies: resume facts only, nothing invented, no prices.
+- Guardrails: same-origin check, 600-character messages, last 12 messages sent, 20 requests per 10 minutes per IP (in-memory, best effort), 20 questions per visit in the widget. Replies are non-streaming plain text.
+- `/api` only exists on Vercel (or `vercel dev`). Under `npm start` the widget stays hidden.
+
 ## Current status
 
 - Ali reports Vercel is set up (2026-12-30). Claude has not seen a build log or the live site.
@@ -87,6 +98,7 @@ The visual system is "Auros" in `inspo/DESIGN.md`. Read it before any visual cha
 ## Open items
 
 Waiting on Ali:
+- `CHAT_API_KEY` (Gemini key) added in Vercel; the chat widget is hidden until then.
 - Supabase project, `supabase/schema.sql` run, and the two environment variables added in Vercel.
 - A public Power BI "Publish to web" link. The current `POWER_BI_EMBED_URL` is an organisation embed that asks outside visitors to sign in.
 - CV PDF placed in `public/` and its name set in `CV_FILE` in `src/site.js` (the download button is hidden until then).
@@ -95,7 +107,7 @@ Waiting on Ali:
 - Confirmation or edits of the drafted business terms.
 
 Possible next steps:
-- Chatbot that answers visitor questions about Ali's services. Requirements were explained to Ali on 2026-12-30 and he has not yet decided. Plan if approved: a Vercel serverless function (`api/chat`) holding `ANTHROPIC_API_KEY` server-side and calling Claude through the official `@anthropic-ai/sdk`; knowledge supplied as a fixed, cached system prompt built from the site content (no vector database); streaming replies; per-visitor rate limiting and a spend cap; hand-off to the contact form or WhatsApp. Model choice (default `claude-opus-5-6`, or a cheaper model) is Ali's decision.
+- Chat assistant follow-ups: streaming replies; a durable rate limit (for example a Supabase counter) in place of the in-memory one; saving conversations, which would need a privacy note.
 - Email notification when a new enquiry arrives (needs an email service or a Supabase webhook).
 - Projects editable from the Supabase dashboard instead of the array in `selected_work.jsx`.
 - `sitemap.xml` once the final domain is known.
@@ -107,3 +119,4 @@ Possible next steps:
 - **2026-12-30 — Supabase and Vercel.** Added the fetch-based Supabase layer, schema with row-level security, database-backed enquiries and testimonials, and `.env.example`.
 - **2026-12-30 — Sharing and search.** Added the link-preview image (`public/og-image.png`), Open Graph and Twitter tags, canonical link, Person structured data, `robots.txt`, and the `%SITE_URL%` build step. Created this file.
 - **2026-12-30 — Themes.** Ali asked for a dark/light toggle or multiple themes. Moved every colour to CSS variables, added a light theme and a nav toggle (`src/theme.jsx`), and made the hero orb theme-aware. Chose a two-theme toggle built so that more themes can be added as data, and kept dark as the default regardless of system setting.
+- **2026-12-30 — Chat assistant.** Built the assistant on a Vercel function with a provider-neutral chat-completions call defaulting to Gemini, a fixed knowledge prompt, guardrails against abuse and off-topic use, and a widget that hides itself when no key is set. No conversations are stored.
