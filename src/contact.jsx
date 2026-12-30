@@ -5,6 +5,7 @@ import { Reveal, useScrollFrame } from "./motion";
 import { SectionHeading, ABYSS, DEEP, SILVER, MIST, AQUA } from "./ui";
 import { NAV_LINKS } from "./navbar_hero";
 import { EMAIL, WHATSAPP_DISPLAY, LINKEDIN_URL, GITHUB_URL, whatsappUrl, mailtoUrl } from "./site";
+import { hasDatabase, saveEnquiry } from "./supabase";
 
 const NEEDS = [
   "Web application",
@@ -25,8 +26,9 @@ function buildMessage({ name, company, need, details }) {
 }
 
 export default function Contact() {
-  const [form, setForm] = useState({ name: "", company: "", need: NEEDS[0], details: "" });
+  const [form, setForm] = useState({ name: "", company: "", contact: "", need: NEEDS[0], details: "", website: "" });
   const [error, setError] = useState("");
+  const [status, setStatus] = useState("idle"); // idle | sending | sent
   const [copied, setCopied] = useState(false);
   const timer = useRef(null);
 
@@ -37,15 +39,41 @@ export default function Contact() {
     if (error) setError("");
   };
 
-  // The site has no backend, so the enquiry is handed to WhatsApp or the
-  // visitor's email app with everything already filled in.
-  function send(channel) {
-    if (!form.name.trim()) {
-      setError("Please add your name so I know who is writing.");
+  function validate(needsContact) {
+    if (!form.name.trim()) return "Please add your name so I know who is writing.";
+    if (needsContact && form.contact.trim().length < 3) return "Please add an email or phone number so I can reply.";
+    if (!form.details.trim()) return "Please add a sentence or two about what you need.";
+    return "";
+  }
+
+  // Saves the enquiry to the database. Used when Supabase is configured.
+  async function submit() {
+    if (status === "sending") return;
+    const problem = validate(true);
+    if (problem) {
+      setError(problem);
       return;
     }
-    if (!form.details.trim()) {
-      setError("Please add a sentence or two about what you need.");
+    // Hidden field that people never see; only automated spam fills it in.
+    if (form.website) {
+      setStatus("sent");
+      return;
+    }
+    setStatus("sending");
+    try {
+      await saveEnquiry(form);
+      setStatus("sent");
+    } catch (err) {
+      setStatus("idle");
+      setError("That didn't go through. Please try again, or use WhatsApp or email instead.");
+    }
+  }
+
+  // Hands the enquiry to WhatsApp or the visitor's email app, already filled in.
+  function send(channel) {
+    const problem = validate(false);
+    if (problem) {
+      setError(problem);
       return;
     }
     const message = buildMessage(form);
@@ -133,11 +161,34 @@ export default function Contact() {
             noValidate
             onSubmit={(e) => {
               e.preventDefault();
-              send("whatsapp");
+              if (hasDatabase) submit();
+              else send("whatsapp");
             }}
           >
             <h3 className="h-card text-[1.5rem]">Start a project</h3>
-            <p className="body-md mt-2">Four quick fields. Your message opens in WhatsApp or your email app, ready to send.</p>
+            <p className="body-md mt-2">
+              {hasDatabase
+                ? "A few quick fields. Your enquiry comes straight to me."
+                : "Four quick fields. Your message opens in WhatsApp or your email app, ready to send."}
+            </p>
+
+            {status === "sent" ? (
+              <div className="mt-8 py-10 flex flex-col items-start gap-4" role="status">
+                <span className="icon-tile" style={{ width: 48, height: 48, background: AQUA, color: ABYSS }}>
+                  <Check size={22} strokeWidth={2.25} />
+                </span>
+                <div className="h-card text-[1.5rem]">Thanks, {form.name.trim() || "got it"}. Your enquiry is in.</div>
+                <p className="body-md max-w-md">
+                  I'll get back to you at {form.contact.trim() || "the contact you gave"}. If it's urgent, WhatsApp is the
+                  fastest way to reach me.
+                </p>
+                <a href={whatsappUrl()} target="_blank" rel="noopener noreferrer" className="btn-ghost mt-2">
+                  <SiWhatsapp size={15} />
+                  Open WhatsApp
+                </a>
+              </div>
+            ) : (
+              <>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-8">
               <label className="field">
@@ -164,6 +215,33 @@ export default function Contact() {
                 />
               </label>
             </div>
+
+            {hasDatabase && (
+              <label className="field mt-5">
+                <span className="field-label">Email or phone</span>
+                <input
+                  type="text"
+                  name="contact"
+                  autoComplete="email"
+                  className="field-input"
+                  value={form.contact}
+                  onChange={update("contact")}
+                  required
+                />
+              </label>
+            )}
+
+            {/* Spam trap: hidden from people and from screen readers. */}
+            <input
+              type="text"
+              name="website"
+              tabIndex={-1}
+              autoComplete="off"
+              aria-hidden="true"
+              value={form.website}
+              onChange={update("website")}
+              style={{ position: "absolute", left: "-9999px", width: 1, height: 1, opacity: 0 }}
+            />
 
             <label className="field mt-5">
               <span className="field-label">What do you need?</span>
@@ -193,16 +271,31 @@ export default function Contact() {
               {error}
             </p>
 
-            <div className="flex flex-wrap items-center gap-4">
-              <button type="submit" className="btn-primary">
-                <SiWhatsapp size={15} />
-                Send on WhatsApp
-              </button>
-              <button type="button" className="btn-ghost" onClick={() => send("email")}>
-                <Mail size={15} strokeWidth={2.25} />
-                Send by email
-              </button>
-            </div>
+            {hasDatabase ? (
+              <div className="flex flex-wrap items-center gap-4">
+                <button type="submit" className="btn-primary" disabled={status === "sending"}>
+                  {status === "sending" ? "Sending…" : "Send enquiry"}
+                  {status !== "sending" && <ArrowUpRight className="icon-arrow" size={15} strokeWidth={2.25} />}
+                </button>
+                <button type="button" className="btn-ghost" onClick={() => send("whatsapp")}>
+                  <SiWhatsapp size={15} />
+                  WhatsApp instead
+                </button>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-4">
+                <button type="submit" className="btn-primary">
+                  <SiWhatsapp size={15} />
+                  Send on WhatsApp
+                </button>
+                <button type="button" className="btn-ghost" onClick={() => send("email")}>
+                  <Mail size={15} strokeWidth={2.25} />
+                  Send by email
+                </button>
+              </div>
+            )}
+              </>
+            )}
           </form>
         </Reveal>
       </div>

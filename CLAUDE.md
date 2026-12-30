@@ -1,0 +1,96 @@
+# Ali Akbar — portfolio website
+
+Single-page portfolio for Ali Akbar, a software and data engineer in Dubai. Its job is to win **freelance clients**; recruiters are a secondary audience. The positioning is "I solve business problems with software and data" across full-stack applications, data engineering, BI and mobile. It is deliberately not a dashboard-only portfolio.
+
+## Keep this file current
+
+The owner wants this file to carry the project's history so that a fresh clone gives Claude full context. **At the end of every working session, update "Current status", "Open items" and add an entry to "Session log".** Record decisions and their reasons, not a list of files touched (git has that).
+
+## Stack and commands
+
+- React 18 + Vite 4 + Tailwind 3, plain JavaScript (JSX). No router, no state library.
+- `npm install`, then `npm start` (dev server on port 3000) or `npm run build` (outputs `dist/`).
+- Icons: `lucide-react` (pinned 0.263) and `react-icons/si` (5.7). Brand icons for Microsoft and Amazon products are not in this `react-icons` version; use a generic lucide icon for Azure, AWS and Fabric.
+- Hosting: Vercel, auto-deploying from `main` of `github.com/AliAkberRaja/AliAkbar`. Database: Supabase.
+- **Do not add npm packages casually.** The Supabase client is a small `fetch` wrapper on purpose.
+
+## Structure
+
+Page order is set in `src/App.jsx`: Hero, Marquee, Problems, Services, Work, Testimonials, Process, About, Experience, Toolbox, FAQ, Contact, Footer, floating WhatsApp button.
+
+| File | Holds |
+|---|---|
+| `src/site.js` | Every contact detail and external link. Change links here only. |
+| `src/motion.jsx` | Shared animation primitives: `Reveal`, `RevealText`, `CountUp`, `useInView`, `useScrollFrame`, `useSpotlight`. |
+| `src/ui.jsx` | Colour constants and `SectionHeading` (eyebrow, numbered index, word-reveal title). |
+| `src/index.css` | All custom styling, grouped by section, with design tokens in `:root`. |
+| `src/navbar_hero.jsx` | `Navbar`, `Hero`, `Marquee`, and `NAV_LINKS`. |
+| `src/particle-sphere.jsx` | Hero canvas: a particle orb that morphs into a column chart and back. |
+| `src/problems.jsx` | "Problems I Solve" cards; also renders the kinetic banner. |
+| `src/services.jsx` | Four service cards. |
+| `src/selected_work.jsx` | Project data, category filters, case-study accordions, live Power BI demo. |
+| `src/testimonials.jsx` | Loaded from Supabase; hidden when there are none. |
+| `src/process.jsx` | "How I Work" steps and the FAQ. |
+| `src/about.jsx` | Portrait, bio, stats; exports `KineticBanner`. |
+| `src/experience.jsx` | Scroll-filled timeline, education, certifications. |
+| `src/tech-stack.jsx` | Toolbox grouped by area. |
+| `src/contact.jsx` | Contact form, direct links, `Footer`, `WhatsAppButton`. |
+| `src/supabase.js` | REST calls: `saveEnquiry`, `getTestimonials`, `hasDatabase`. |
+| `supabase/schema.sql` | Tables and row-level security policies. |
+| `inspo/DESIGN.md` | The design reference the site follows. |
+
+## Design rules
+
+The visual system is "Auros" in `inspo/DESIGN.md`. Read it before any visual change. The rules that matter most:
+
+- Colours come only from the teal surface stack (`#011d1c`, `#012624`, `#003734`), white, silver, mist, aqua `#cbfffc`, and lavender `#fde9ff` for large numbers. No other hues.
+- Sections alternate between abyss and deep backgrounds. Check neighbours when adding or moving a section, and renumber the `index` props on `SectionHeading`.
+- Two corner radii only: 16px for cards, 6px for small elements. No drop shadows. Headings are weight 500.
+- The aurora gradient is for primary buttons and the kinetic banner only.
+
+## Motion rules
+
+- Use the primitives in `src/motion.jsx`. Do not write new per-section observers.
+- Scroll-linked motion writes styles straight to the DOM inside `useScrollFrame`; it must not go through React state on every frame.
+- Put `Reveal` on a wrapper and hover transforms on a child, otherwise their `transition` properties fight.
+- Everything must respect `prefers-reduced-motion` (see the block at the end of `index.css`).
+
+## Content rules
+
+- **Never invent facts, figures, clients or testimonials.** Ali's resume is the source for experience, projects and numbers. If a claim is not in the resume or stated by Ali, ask.
+- The three Power BI case studies are anonymized on purpose. Phoenix Yacht Management and Comtrac are named because the resume names them.
+- Business terms on the site (free 30-minute first call, reply within one business day, fixed quote or monthly billing, NDA, source-code handover) were drafted by Claude and are awaiting Ali's confirmation.
+
+## Database and environment
+
+- Two build-time variables: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (see `.env.example`). Only the public anon or publishable key may be used; never the `service_role` key.
+- Without them `hasDatabase` is false: the contact form falls back to opening WhatsApp or email, and testimonials stay hidden. Keep that fallback working.
+- `enquiries`: visitors can insert, nobody can read through the public key. `testimonials`: public read where `approved = true`. Ali manages both in the Supabase dashboard.
+- `vite.config.js` fills `%SITE_URL%` in `index.html` from `SITE_URL` or Vercel's `VERCEL_PROJECT_PRODUCTION_URL`, and removes those lines when neither is set.
+
+## Current status
+
+- The redesign, repositioning, Supabase wiring and sharing metadata are written but **have never been built or viewed locally**: the development machine used so far has no Node.js. The first Vercel deploy is the first real build. Expect small fixes.
+- `dist/` in git is a stale build from before the redesign and is ignored going forward.
+
+## Open items
+
+Waiting on Ali:
+- Supabase project, `supabase/schema.sql` run, and the two environment variables added in Vercel.
+- A public Power BI "Publish to web" link. The current `POWER_BI_EMBED_URL` is an organisation embed that asks outside visitors to sign in.
+- CV PDF placed in `public/` and its name set in `CV_FILE` in `src/site.js` (the download button is hidden until then).
+- Real testimonials (quote, name, role, company) added as rows in Supabase.
+- Verification links for the certifications other than Power BI. The Power BI link ends in `?sharingId` with no value and may be truncated.
+- Confirmation or edits of the drafted business terms.
+
+Possible next steps:
+- Email notification when a new enquiry arrives (needs an email service or a Supabase webhook).
+- Projects editable from the Supabase dashboard instead of the array in `selected_work.jsx`.
+- `sitemap.xml` once the final domain is known.
+
+## Session log
+
+- **2026-12-30 — Redesign.** Replaced the copy-pasted fade animations with a shared motion system, rebuilt the nav (scroll state, active section, progress line), replaced the off-palette hero chart with the particle orb, added the scroll-filled experience timeline, grouped toolbox, and alternating section backgrounds.
+- **2026-12-30 — Repositioning.** Ali asked to move from "Power BI specialist" to solving problems across software and data, aimed at freelance clients. Added Problems, four equal Services, seven projects with filters, live Power BI demo, Process, FAQ, portrait and social links, contact form, and floating WhatsApp button. Centralised links in `src/site.js`.
+- **2026-12-30 — Supabase and Vercel.** Added the fetch-based Supabase layer, schema with row-level security, database-backed enquiries and testimonials, and `.env.example`.
+- **2026-12-30 — Sharing and search.** Added the link-preview image (`public/og-image.png`), Open Graph and Twitter tags, canonical link, Person structured data, `robots.txt`, and the `%SITE_URL%` build step. Created this file.

@@ -189,6 +189,11 @@ button:focus-visible {
 .btn-primary:active {
   transform: translateY(0) scale(0.98);
 }
+.btn-primary:disabled {
+  opacity: 0.6;
+  cursor: progress;
+  transform: none;
+}
 .btn-primary.btn-sm {
   padding: 12px 16px;
   font-size: 12px;
