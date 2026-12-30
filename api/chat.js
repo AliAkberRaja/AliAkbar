@@ -5,32 +5,35 @@
 //   GET  /api/chat  -> { enabled: boolean }   (lets the site hide the widget)
 //   POST /api/chat  -> { reply: string }      body: { messages: [{ role, content }] }
 //
-// It speaks the OpenAI-style "chat completions" format, which Google Gemini
-// and most other hosted models accept, so the provider can be changed with
-// environment variables alone:
+// It speaks the OpenAI-style "chat completions" format. The default provider
+// is OpenRouter; any other provider with the same format can be used by
+// changing environment variables alone:
 //
-//   CHAT_API_KEY   (or GEMINI_API_KEY)  required; the widget stays hidden without it
-//   CHAT_MODEL     default "gemini-3.8-flash"
-//   CHAT_BASE_URL  default Gemini's OpenAI-compatible endpoint
+//   OPENROUTER_API_KEY (or CHAT_API_KEY)  required; the widget stays hidden without it
+//   CHAT_MODEL            default "google/gemma-4-31b-it:free"
+//   CHAT_FALLBACK_MODELS  comma-separated, tried in order after CHAT_MODEL
+//   CHAT_BASE_URL         default "https://openrouter.ai/api/v1"
 
 const { SYSTEM_PROMPT } = require("./_knowledge");
 
 // Trim spaces and stray quotes: a key pasted as "abc" (with the quotes) or
 // with a trailing space is rejected by the provider.
-const API_KEY = (process.env.CHAT_API_KEY || process.env.GEMINI_API_KEY || "").trim().replace(/^["']+|["']+$/g, "");
-const MODEL = process.env.CHAT_MODEL || "gemini-3.8-flash";
-const DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+const API_KEY = (process.env.OPENROUTER_API_KEY || process.env.CHAT_API_KEY || "").trim().replace(/^["']+|["']+$/g, "");
+const MODEL = process.env.CHAT_MODEL || "google/gemma-4-31b-it:free";
+const DEFAULT_BASE_URL = "https://openrouter.ai/api/v1";
 const BASE_URL = (process.env.CHAT_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, "");
+const IS_OPENROUTER = BASE_URL.includes("openrouter.ai");
 
-// Models tried in order when the one before is overloaded or unavailable.
-// Free-tier models are shared capacity and regularly answer "503 overloaded"
-// at busy times, so one model alone is not dependable.
+// Models tried in order when the one before is overloaded, unavailable or
+// slow. Free models are shared capacity, so one model alone is not dependable.
+// "openrouter/free" is OpenRouter's own router across whatever free models are
+// up; it is last because it may pick a small model that follows rules less well.
 // Override with CHAT_FALLBACK_MODELS (comma-separated; empty string for none).
 const FALLBACK_MODELS = (
   process.env.CHAT_FALLBACK_MODELS !== undefined
     ? process.env.CHAT_FALLBACK_MODELS
-    : BASE_URL === DEFAULT_BASE_URL
-      ? "gemini-3.5-flash-lite,gemini-3.1-flash-lite"
+    : IS_OPENROUTER
+      ? "z-ai/glm-5.3:free,nvidia/nemotron-3.5-lightning:free,openrouter/free"
       : ""
 )
   .split(",")
@@ -44,13 +47,15 @@ const TRY_NEXT_STATUSES = new Set([404, 429, 500, 502, 503, 504]);
 // Limits that keep one visitor (or a script) from draining the API quota.
 const MAX_MESSAGE_CHARS = 600;
 const MAX_HISTORY = 12; // most recent messages sent to the model
-// Gemini 3 models always "think" before answering, and that thinking counts
-// toward the output cap. A cap that is too low is spent entirely on thinking
-// and the reply comes back empty, so keep this generous; the system prompt is
-// what keeps the visible answer short.
+// Many models "think" before answering, and that thinking counts toward the
+// output cap. A cap that is too low is spent entirely on thinking and the
+// reply comes back empty, so keep this generous. Answer length is controlled
+// by the system prompt and, as a hard stop, by MAX_REPLY_CHARS below.
 const MAX_OUTPUT_TOKENS = 4096;
+const MAX_REPLY_CHARS = 480; // visible answer; longer replies are cut at a sentence end
 const REASONING_EFFORT = process.env.CHAT_REASONING_EFFORT || "low"; // less thinking: faster replies
-const UPSTREAM_TIMEOUT_MS = 25000; // keep below maxDuration in vercel.json
+const TOTAL_BUDGET_MS = 26000; // all attempts together; keep below maxDuration in vercel.json
+const ATTEMPT_TIMEOUT_MS = 12000; // one slow model must not use up the whole budget
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX_REQUESTS = 20;
 
@@ -97,7 +102,8 @@ function callModel(model, messages, signal, tuned) {
   // since providers differ in which of these they accept.
   if (tuned) {
     body.max_tokens = MAX_OUTPUT_TOKENS;
-    body.reasoning_effort = REASONING_EFFORT;
+    if (IS_OPENROUTER) body.reasoning = { effort: REASONING_EFFORT, exclude: true };
+    else body.reasoning_effort = REASONING_EFFORT;
   }
   return fetch(`${BASE_URL}/chat/completions`, {
     method: "POST",
@@ -108,6 +114,69 @@ function callModel(model, messages, signal, tuned) {
     body: JSON.stringify(body),
     signal,
   });
+}
+
+// One attempt with its own time limit. Resolves to a Response, or to null
+// when the model did not answer in time.
+async function attempt(model, messages, tuned, deadline) {
+  const ms = Math.min(ATTEMPT_TIMEOUT_MS, deadline - Date.now());
+  if (ms < 1500) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    const response = await callModel(model, messages, controller.signal, tuned);
+    // Read the body inside the time limit; return it as a plain object.
+    const text = await response.text();
+    return { ok: response.ok, status: response.status, text };
+  } catch (err) {
+    if (err && err.name === "AbortError") return null;
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Turn the model's output into a short plain-text answer, whatever it sent.
+function tidyReply(raw) {
+  let text = String(raw || "")
+    .replace(/<think>[\s\S]*?<\/think>/gi, "") // some models inline their reasoning
+    .replace(/\*\*|__|`/g, "") // markdown emphasis and code marks
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "") // headings
+    .replace(/^\s*[-*\u2022]\s+/gm, "") // bullets
+    .replace(/[ \t]+/g, " ")
+    .replace(/\s*\n\s*/g, " ")
+    .trim();
+  if (text.length <= MAX_REPLY_CHARS) return text;
+
+  // Too long: keep whole sentences that fit. Phone numbers and emails contain
+  // no ". " so they are not split.
+  const cut = text.slice(0, MAX_REPLY_CHARS);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("? "), cut.lastIndexOf("! "));
+  if (end > 120) return cut.slice(0, end + 1);
+  return cut.slice(0, cut.lastIndexOf(" ")).replace(/[,;:]$/, "") + "...";
+}
+
+// Pull the answer out of a chat-completions response body.
+function extractReply(bodyText) {
+  let data = null;
+  try {
+    data = JSON.parse(bodyText);
+  } catch (err) {
+    return { reply: "", reason: "bad_json" };
+  }
+  const choice = data && Array.isArray(data.choices) ? data.choices[0] : null;
+  const content = choice && choice.message ? choice.message.content : "";
+  // Usually a string; some providers return a list of text parts instead.
+  const reply = tidyReply(
+    Array.isArray(content)
+      ? content.map((part) => (part && typeof part.text === "string" ? part.text : "")).join("")
+      : typeof content === "string"
+        ? content
+        : ""
+  );
+  // OpenRouter can report a provider failure inside a 200 response.
+  const reason = (data && data.error && "provider_error") || (choice && choice.finish_reason) || "none";
+  return { reply, reason };
 }
 
 function readMessages(body) {
@@ -160,60 +229,54 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: "invalid_request", detail: "request" });
   }
 
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
 
   try {
     let upstream = null;
+    let timedOut = false;
+    let emptyReason = "";
     for (const model of MODELS) {
-      upstream = await callModel(model, messages, controller.signal, true);
-      if (upstream.status === 400) {
-        const text = await upstream.text().catch(() => "");
-        console.error("chat: tuned request rejected, retrying plain:", model, text.slice(0, 300));
-        upstream = await callModel(model, messages, controller.signal, false);
+      let result = await attempt(model, messages, true, deadline);
+      if (result && result.status === 400) {
+        console.error("chat: tuned request rejected, retrying plain:", model, result.text.slice(0, 300));
+        result = await attempt(model, messages, false, deadline);
       }
-      if (upstream.ok || !TRY_NEXT_STATUSES.has(upstream.status)) break;
+      if (!result) {
+        timedOut = true;
+        console.error("chat: model too slow, trying next:", model);
+        continue;
+      }
+      upstream = result;
+      if (result.ok) {
+        const { reply, reason } = extractReply(result.text);
+        if (reply) return res.status(200).json({ reply });
+        emptyReason = reason;
+        console.error("chat: empty reply, trying next:", model, reason, result.text.slice(0, 300));
+        continue;
+      }
+      if (!TRY_NEXT_STATUSES.has(result.status)) break;
 
       // The provider's message goes to the Vercel function logs only.
-      const text = await upstream.clone().text().catch(() => "");
-      console.error("chat: model unavailable, trying next:", model, upstream.status, text.slice(0, 300));
+      console.error("chat: model unavailable, trying next:", model, result.status, result.text.slice(0, 300));
     }
 
-    if (!upstream.ok) {
-      // The visitor gets a short code saying which kind of failure it was:
-      // 400/401/403 bad key, 404 unknown model, 429 quota, 503 overloaded.
-      const text = await upstream.text().catch(() => "");
-      console.error("chat: all models failed", upstream.status, text.slice(0, 500));
-      const busy = upstream.status === 429 || upstream.status === 503;
-      return res.status(busy ? 429 : 502).json({
-        error: busy ? "rate_limited" : "upstream_error",
-        detail: `upstream_${upstream.status}`,
-      });
+    // Nothing usable came back. The visitor gets a short code saying which
+    // kind of failure it was: 401/403 bad key, 402 no credit, 404 unknown model
+    // or blocked by the account's privacy settings, 429 quota, 503 overloaded.
+    if (!upstream) {
+      return res.status(504).json({ error: "timeout", detail: timedOut ? "timeout" : "no_model" });
     }
-
-    const data = await upstream.json();
-    const choice = data && Array.isArray(data.choices) ? data.choices[0] : null;
-    const content = choice && choice.message ? choice.message.content : "";
-    // Usually a string; some providers return a list of text parts instead.
-    const reply = (
-      Array.isArray(content)
-        ? content.map((part) => (part && typeof part.text === "string" ? part.text : "")).join("")
-        : typeof content === "string"
-          ? content
-          : ""
-    ).trim();
-
-    if (!reply) {
-      const reason = (choice && choice.finish_reason) || "none";
-      console.error("chat upstream returned no text, finish_reason:", reason);
-      return res.status(502).json({ error: "empty_reply", detail: `finish_${reason}` });
+    if (upstream.ok) {
+      return res.status(502).json({ error: "empty_reply", detail: `finish_${emptyReason}` });
     }
-    return res.status(200).json({ reply });
+    console.error("chat: all models failed", upstream.status, upstream.text.slice(0, 500));
+    const busy = upstream.status === 429 || upstream.status === 503;
+    return res.status(busy ? 429 : 502).json({
+      error: busy ? "rate_limited" : "upstream_error",
+      detail: `upstream_${upstream.status}`,
+    });
   } catch (err) {
-    const timedOut = err && err.name === "AbortError";
     console.error("chat request failed", err && err.name, err && err.message);
-    return res.status(504).json({ error: timedOut ? "timeout" : "network_error", detail: timedOut ? "timeout" : "network" });
-  } finally {
-    clearTimeout(timeout);
+    return res.status(504).json({ error: "network_error", detail: "network" });
   }
 };

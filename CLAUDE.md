@@ -82,12 +82,14 @@ The visual system is "Auros" in `inspo/DESIGN.md`. Read it before any visual cha
 
 ## Chat assistant
 
-- Ali chose a free Google Gemini key over Claude (2026-12-30). `api/chat.js` uses the OpenAI-style chat-completions format against Gemini's compatible endpoint, so another provider needs only `CHAT_BASE_URL`, `CHAT_MODEL` and `CHAT_API_KEY`. Default model `gemini-3.8-flash`, which Google's pricing page listed as free-tier on 2026-12-30.
-- The key is server-side only (`CHAT_API_KEY` or `GEMINI_API_KEY`, never `VITE_`-prefixed).
+- **Provider: OpenRouter, free models** (2026-12-30). Ali first chose a free Google Gemini key, but its free models kept returning `503` (overloaded), so he switched to his OpenRouter key. `api/chat.js` uses the OpenAI-style chat-completions format, so another provider needs only `CHAT_BASE_URL`, `CHAT_MODEL` and a key.
+- The key is server-side only (`OPENROUTER_API_KEY`, or `CHAT_API_KEY`; never `VITE_`-prefixed). `GEMINI_API_KEY` is no longer read.
+- Models: `CHAT_MODEL` (default `google/gemma-4-31b-it:free`), then `CHAT_FALLBACK_MODELS` (default `z-ai/glm-5.3:free`, `nvidia/nemotron-3.5-lightning:free`, `openrouter/free`). The function moves to the next model on 404/429/5xx, on an empty reply, or when a model takes longer than 12 seconds; all attempts share a 26-second budget. These IDs came from OpenRouter's live model list on 2026-12-30; free models come and go, so on `upstream_404` check `https://openrouter.ai/api/v1/models` for current `:free` IDs. Keep at least one fallback.
 - **`api/_knowledge.js` duplicates site content by hand.** When a project, service, figure or contact detail changes in `src/`, update it there too. The same content rule applies: resume facts only, nothing invented, no prices.
-- **Gemini 3 models always think, and thinking tokens count toward `max_tokens`.** The first deploy used a 1,200-token cap and every question failed with the generic error; the cap is now 4,096 with `reasoning_effort: "low"`. Do not lower the cap to shorten answers; the prompt controls length. If the provider rejects the tuned request with a 400, the function retries once without the optional parameters.
-- **Free Gemini models return `503` (overloaded) at busy times.** This, not configuration, was the cause of the first live failures. The function now tries `CHAT_MODEL`, then `CHAT_FALLBACK_MODELS` (default: the two Flash-Lite models) on 404/429/5xx. Keep at least one fallback.
-- When the widget shows its generic error, the bubble itself shows an "Error code" line and the response body carries the same `detail` code (`upstream_401`, `upstream_404`, `finish_length`, ...), and the provider's message is in the Vercel function logs.
+- **Answer length** (Ali's request): the prompt asks for one to three sentences, about 50 words, and `tidyReply` in `api/chat.js` strips markdown and cuts anything over 480 characters at a sentence end. Change both together.
+- **Personal details** (Ali's request, verbatim: "donot let it share too much personal data except the email or phone"): the assistant may give only the email and the phone/WhatsApp number. Claude read this as "professional background stays, private details go", so GPA, employer cities and the LinkedIn/GitHub addresses were removed from the prompt and a rule refuses age, nationality, address, family, salary and similar. Do not add such details to `_knowledge.js`; what is not in the prompt cannot leak.
+- Many models think before answering and thinking counts toward `max_tokens`. An early 1,200-token cap made every answer fail. The cap is 4,096 with low reasoning effort; do not lower it to shorten answers. If the provider rejects the tuned request with a 400, the function retries once without the optional parameters.
+- When the widget shows its generic error, the bubble itself shows an "Error code" line and the response body carries the same `detail` code (`upstream_401` bad key, `upstream_402` no credit, `upstream_404` unknown model or blocked by the OpenRouter account's privacy settings, `upstream_429` quota, `timeout`, `finish_length`, ...), and the provider's message is in the Vercel function logs.
 - Guardrails: same-origin check, 600-character messages, last 12 messages sent, 20 requests per 10 minutes per IP (in-memory, best effort), 20 questions per visit in the widget. Replies are non-streaming plain text.
 - `/api` only exists on Vercel (or `vercel dev`). Under `npm start` the widget stays hidden.
 
@@ -103,7 +105,8 @@ The visual system is "Auros" in `inspo/DESIGN.md`. Read it before any visual cha
 ## Open items
 
 Waiting on Ali:
-- `CHAT_API_KEY` (Gemini key) added in Vercel; the chat widget is hidden until then.
+- `OPENROUTER_API_KEY` added in Vercel (or the old Gemini value in `CHAT_API_KEY` replaced with the OpenRouter key) and a redeploy. A Gemini key left in place gives `upstream_401`.
+- Whether LinkedIn and GitHub links should be shareable by the assistant (currently not, per the email-and-phone-only instruction).
 - Supabase project, `supabase/schema.sql` run, and the two environment variables added in Vercel.
 - A public Power BI "Publish to web" link. The current `POWER_BI_EMBED_URL` is an organisation embed that asks outside visitors to sign in.
 - CV PDF placed in `public/` and its name set in `CV_FILE` in `src/site.js` (the download button is hidden until then).
@@ -128,3 +131,4 @@ Possible next steps:
 - **2026-12-30 — Chat fix.** Ali reported the live widget answering every question with its generic error. Cause not confirmed from logs; most likely the output cap being consumed by Gemini's mandatory thinking. Raised the cap, set low reasoning effort, added a plain retry on 400, a 30-second function limit (`vercel.json`), and diagnostic codes.
 - **2026-12-30 — Chat still failing.** After the cap fix was deployed (commit 0150b54, Vercel build succeeded) Ali still got the generic error. Claude could not reach the protected deployment to read the failure, so the widget now prints the error code, the key is trimmed of stray quotes and spaces, and array-shaped replies are accepted. Cause still unknown pending the code from Ali.
 - **2026-12-30 — Chat cause found.** The widget reported `upstream_503`: Gemini's free `gemini-3.8-flash` was overloaded. Key and configuration were fine. Added the model fallback chain.
+- **2026-12-30 — OpenRouter, shorter answers, privacy.** Ali dropped Gemini for his OpenRouter key and asked for concise answers and no personal data beyond email and phone. Switched the defaults to OpenRouter free models with per-model timeouts and empty-reply fallback, added the server-side length cut, and removed personal details from the knowledge prompt. Not tested against OpenRouter: Claude has no key and cannot reach the protected deployment.
