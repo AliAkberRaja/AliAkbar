@@ -83,12 +83,21 @@ export default function Chatbot() {
     setBusy(true);
 
     try {
-      const res = await fetch(ENDPOINT, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: history.map(({ role, content }) => ({ role, content })) }),
-      });
-      const data = await res.json().catch(() => null);
+      const ask = async () => {
+        const response = await fetch(ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: history.map(({ role, content }) => ({ role, content })) }),
+        });
+        return { res: response, data: await response.json().catch(() => null) };
+      };
+      let { res, data } = await ask();
+      // Free models fail now and then for a moment (502/504). Ask once more
+      // quietly before showing an error; the typing dots stay up meanwhile.
+      if (res.status === 502 || res.status === 504) {
+        await new Promise((resolve) => setTimeout(resolve, 800));
+        ({ res, data } = await ask());
+      }
       if (res.ok && data && typeof data.reply === "string") {
         setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
       } else {
