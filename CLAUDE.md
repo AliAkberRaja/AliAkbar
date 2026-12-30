@@ -86,7 +86,7 @@ The visual system is "Auros" in `inspo/DESIGN.md`. Read it before any visual cha
 - The key is server-side only (`CHAT_API_KEY` or `GEMINI_API_KEY`, never `VITE_`-prefixed).
 - **`api/_knowledge.js` duplicates site content by hand.** When a project, service, figure or contact detail changes in `src/`, update it there too. The same content rule applies: resume facts only, nothing invented, no prices.
 - **Gemini 3 models always think, and thinking tokens count toward `max_tokens`.** The first deploy used a 1,200-token cap and every question failed with the generic error; the cap is now 4,096 with `reasoning_effort: "low"`. Do not lower the cap to shorten answers; the prompt controls length. If the provider rejects the tuned request with a 400, the function retries once without the optional parameters.
-- When the widget shows its generic error, the response body in the browser's network tab carries a `detail` code (`upstream_401`, `upstream_404`, `finish_length`, ...), and the provider's message is in the Vercel function logs.
+- When the widget shows its generic error, the bubble itself shows an "Error code" line and the response body carries the same `detail` code (`upstream_401`, `upstream_404`, `finish_length`, ...), and the provider's message is in the Vercel function logs.
 - Guardrails: same-origin check, 600-character messages, last 12 messages sent, 20 requests per 10 minutes per IP (in-memory, best effort), 20 questions per visit in the widget. Replies are non-streaming plain text.
 - `/api` only exists on Vercel (or `vercel dev`). Under `npm start` the widget stays hidden.
 
@@ -95,6 +95,8 @@ The visual system is "Auros" in `inspo/DESIGN.md`. Read it before any visual cha
 - Ali reports Vercel is set up (2026-12-30). Claude has not seen a build log or the live site.
 - The light theme was written without being viewed. It needs a visual pass: contrast of cards on the canvas, the hero orb, the portrait wash, and the aurora buttons are the likeliest spots.
 - The redesign, repositioning, Supabase wiring, sharing metadata and themes are written but **have never been built or viewed locally**: the development machine used so far has no Node.js. The first Vercel deploy is the first real build. Expect small fixes.
+- Vercel project: `ali-akbar` under `rajaali11250-5749s-projects`. The `*-projects.vercel.app` addresses are behind Vercel Authentication, so Claude cannot call them; Ali must supply the public production address for any live test. The repository's "homepage" field points to a dead address (`ali-akbar-two.vercel.app`).
+- GitHub Pages also publishes this repo at `aliakberraja.github.io/AliAkbar/`. `/api` does not exist there, so the chat widget is hidden on that copy and database features depend on what was built in.
 - `dist/` in git is a stale build from before the redesign and is ignored going forward.
 
 ## Open items
@@ -123,3 +125,4 @@ Possible next steps:
 - **2026-12-30 — Themes.** Ali asked for a dark/light toggle or multiple themes. Moved every colour to CSS variables, added a light theme and a nav toggle (`src/theme.jsx`), and made the hero orb theme-aware. Chose a two-theme toggle built so that more themes can be added as data, and kept dark as the default regardless of system setting.
 - **2026-12-30 — Chat assistant.** Built the assistant on a Vercel function with a provider-neutral chat-completions call defaulting to Gemini, a fixed knowledge prompt, guardrails against abuse and off-topic use, and a widget that hides itself when no key is set. No conversations are stored.
 - **2026-12-30 — Chat fix.** Ali reported the live widget answering every question with its generic error. Cause not confirmed from logs; most likely the output cap being consumed by Gemini's mandatory thinking. Raised the cap, set low reasoning effort, added a plain retry on 400, a 30-second function limit (`vercel.json`), and diagnostic codes.
+- **2026-12-30 — Chat still failing.** After the cap fix was deployed (commit 0150b54, Vercel build succeeded) Ali still got the generic error. Claude could not reach the protected deployment to read the failure, so the widget now prints the error code, the key is trimmed of stray quotes and spaces, and array-shaped replies are accepted. Cause still unknown pending the code from Ali.

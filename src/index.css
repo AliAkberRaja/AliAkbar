@@ -1087,6 +1087,14 @@ textarea.field-input {
   color: var(--color-liquid-abyss);
 }
 
+.chat-detail {
+  display: block;
+  margin-top: 6px;
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  opacity: 0.6;
+}
+
 .chat-suggestion {
   padding: 9px 13px;
   border-radius: 6px;

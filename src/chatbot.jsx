@@ -93,13 +93,16 @@ export default function Chatbot() {
         setMessages((prev) => [...prev, { role: "assistant", content: data.reply }]);
       } else {
         const code = data && data.error;
+        // A short technical code (never the provider's message) so the site
+        // owner can tell what failed without opening the server logs.
+        const detail = (data && data.detail) || `http_${res.status}`;
         setMessages((prev) => [
           ...prev,
-          { role: "assistant", content: ERROR_TEXT[code] || ERROR_TEXT.default, error: true },
+          { role: "assistant", content: ERROR_TEXT[code] || ERROR_TEXT.default, error: true, detail },
         ]);
       }
     } catch (err) {
-      setMessages((prev) => [...prev, { role: "assistant", content: ERROR_TEXT.default, error: true }]);
+      setMessages((prev) => [...prev, { role: "assistant", content: ERROR_TEXT.default, error: true, detail: "no_response" }]);
     } finally {
       setBusy(false);
     }
@@ -139,6 +142,7 @@ export default function Chatbot() {
           {messages.map((m, i) => (
             <div key={i} className={`chat-bubble ${m.role === "user" ? "is-user" : "is-assistant"}`}>
               {m.content}
+              {m.detail && <span className="chat-detail">Error code: {m.detail}</span>}
             </div>
           ))}
 

@@ -15,7 +15,9 @@
 
 const { SYSTEM_PROMPT } = require("./_knowledge");
 
-const API_KEY = process.env.CHAT_API_KEY || process.env.GEMINI_API_KEY || "";
+// Trim spaces and stray quotes: a key pasted as "abc" (with the quotes) or
+// with a trailing space is rejected by the provider.
+const API_KEY = (process.env.CHAT_API_KEY || process.env.GEMINI_API_KEY || "").trim().replace(/^["']+|["']+$/g, "");
 const MODEL = process.env.CHAT_MODEL || "gemini-3.8-flash";
 const BASE_URL = (
   process.env.CHAT_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai"
@@ -129,7 +131,7 @@ module.exports = async function handler(req, res) {
     return res.status(503).json({ error: "not_configured" });
   }
   if (!isSameOrigin(req)) {
-    return res.status(403).json({ error: "forbidden" });
+    return res.status(403).json({ error: "forbidden", detail: "origin" });
   }
   if (isRateLimited(clientIp(req))) {
     return res.status(429).json({ error: "rate_limited" });
@@ -137,7 +139,7 @@ module.exports = async function handler(req, res) {
 
   const messages = readMessages(req.body);
   if (!messages) {
-    return res.status(400).json({ error: "invalid_request" });
+    return res.status(400).json({ error: "invalid_request", detail: "request" });
   }
 
   const controller = new AbortController();
@@ -167,7 +169,15 @@ module.exports = async function handler(req, res) {
 
     const data = await upstream.json();
     const choice = data && Array.isArray(data.choices) ? data.choices[0] : null;
-    const reply = choice && choice.message && typeof choice.message.content === "string" ? choice.message.content.trim() : "";
+    const content = choice && choice.message ? choice.message.content : "";
+    // Usually a string; some providers return a list of text parts instead.
+    const reply = (
+      Array.isArray(content)
+        ? content.map((part) => (part && typeof part.text === "string" ? part.text : "")).join("")
+        : typeof content === "string"
+          ? content
+          : ""
+    ).trim();
 
     if (!reply) {
       const reason = (choice && choice.finish_reason) || "none";
@@ -178,7 +188,7 @@ module.exports = async function handler(req, res) {
   } catch (err) {
     const timedOut = err && err.name === "AbortError";
     console.error("chat request failed", err && err.name, err && err.message);
-    return res.status(504).json({ error: timedOut ? "timeout" : "network_error" });
+    return res.status(504).json({ error: timedOut ? "timeout" : "network_error", detail: timedOut ? "timeout" : "network" });
   } finally {
     clearTimeout(timeout);
   }
