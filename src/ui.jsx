@@ -1,14 +1,16 @@
 import React from "react";
 import { Reveal, RevealText } from "./motion";
 
-export const ABYSS = "#012624";
-export const DEEP = "#011d1c";
-export const KELP = "#003734";
-export const PLATINUM = "#ffffff";
-export const SILVER = "#bbc7c6";
-export const MIST = "#edfffe";
-export const AQUA = "#cbfffc";
-export const LAVENDER = "#fde9ff";
+// Theme-aware colours: each one points at a CSS variable defined in index.css,
+// so inline styles follow the active theme.
+export const ABYSS = "var(--color-liquid-abyss)";
+export const DEEP = "var(--color-liquid-deep)";
+export const KELP = "var(--color-liquid-kelp)";
+export const PLATINUM = "var(--color-platinum)";
+export const SILVER = "var(--color-silver-mist)";
+export const MIST = "var(--color-liquid-mist)";
+export const AQUA = "var(--color-aqua)";
+export const LAVENDER = "var(--color-lavender-phosphor)";
 
 // Eyebrow + word-reveal heading + optional intro paragraph, shared by every section.
 export function SectionHeading({ index, eyebrow, parts, children, center = false, className = "" }) {

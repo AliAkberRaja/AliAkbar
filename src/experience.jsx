@@ -126,7 +126,7 @@ export default function Experience() {
                   <ul className="flex flex-col gap-2.5 max-w-3xl">
                     {role.bullets.map((b) => (
                       <li key={b} className="body-md flex items-start gap-3">
-                        <span aria-hidden="true" style={{ color: "rgba(237,255,254,0.35)" }}>
+                        <span aria-hidden="true" style={{ color: "rgb(var(--ink-rgb) / 0.35)" }}>
                           —
                         </span>
                         <span>{b}</span>

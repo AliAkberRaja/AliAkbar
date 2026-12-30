@@ -3,6 +3,7 @@ import { Menu, X, ArrowUpRight } from "lucide-react";
 import ParticleSphere from "./particle-sphere";
 import { Reveal, RevealText, useScrollFrame, clamp } from "./motion";
 import { ABYSS, PLATINUM, SILVER, AQUA, MIST } from "./ui";
+import { ThemeToggle } from "./theme";
 
 export const NAV_LINKS = [
   { label: "Services", to: "#services" },
@@ -77,16 +78,19 @@ export function Navbar() {
           ))}
         </nav>
 
-        <div className="hidden md:block">
+        <div className="hidden md:flex items-center gap-3">
+          <ThemeToggle />
           <a href="#contact" className="btn-primary btn-sm">
             Start a Project
             <ArrowUpRight className="icon-arrow" size={14} strokeWidth={2.25} />
           </a>
         </div>
 
+        <div className="md:hidden flex items-center gap-2">
+          <ThemeToggle />
         <button
           type="button"
-          className="md:hidden p-2 -mr-2"
+          className="p-2 -mr-2"
           onClick={() => setMenuOpen((v) => !v)}
           aria-label={menuOpen ? "Close menu" : "Open menu"}
           aria-expanded={menuOpen}
@@ -94,6 +98,7 @@ export function Navbar() {
         >
           {menuOpen ? <X size={22} /> : <Menu size={22} />}
         </button>
+        </div>
       </div>
 
       <div className={`collapse-panel md:hidden ${menuOpen ? "open" : ""}`}>
@@ -169,7 +174,7 @@ export function Hero() {
             delay={900}
           >
             <span>Based in Dubai, UAE</span>
-            <span aria-hidden="true" style={{ width: 1, height: 12, background: "rgba(237,255,254,0.18)" }} />
+            <span aria-hidden="true" style={{ width: 1, height: 12, background: "rgb(var(--ink-rgb) / 0.18)" }} />
             <span>Open to freelance &amp; full-time</span>
           </Reveal>
         </div>

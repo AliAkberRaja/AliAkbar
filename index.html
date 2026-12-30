@@ -1,9 +1,23 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#012624" />
+    <script>
+      // Apply the visitor's saved theme before the page paints, so it never flashes.
+      (function () {
+        try {
+          var saved = localStorage.getItem("theme");
+          if (saved && /^[a-z-]+$/.test(saved)) {
+            document.documentElement.setAttribute("data-theme", saved);
+            if (saved === "light") {
+              document.querySelector('meta[name="theme-color"]').setAttribute("content", "#f2f7f6");
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
     <meta
       name="description"
       content="Ali Akbar — Software Engineer in Dubai building full-stack applications, data pipelines, Power BI dashboards and mobile apps for businesses."

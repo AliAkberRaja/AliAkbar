@@ -106,7 +106,7 @@ function ServiceCard({ service }) {
                 <span className="pipe-step" style={{ "--i": i }}>
                   {step}
                 </span>
-                <ArrowRight aria-hidden="true" size={12} style={{ color: "rgba(237,255,254,0.3)" }} />
+                <ArrowRight aria-hidden="true" size={12} style={{ color: "rgb(var(--ink-rgb) / 0.3)" }} />
               </React.Fragment>
             ))}
             <span style={{ color: LAVENDER }}>Decisions</span>

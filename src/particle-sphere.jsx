@@ -4,7 +4,12 @@ import React, { useEffect, useRef } from "react";
 // itself into a column chart and back — raw data becoming a dashboard.
 
 const BARS = [0.34, 0.5, 0.42, 0.64, 0.56, 0.8, 1];
-const COLORS = ["rgb(0,130,124)", "rgb(203,255,252)", "rgb(253,233,255)"]; // teal, aqua, lavender
+// Three tones per theme. On the dark canvas the points are light and blend
+// additively so overlaps glow; on a light canvas they are dark ink instead.
+const PALETTES = {
+  dark: { colors: ["rgb(0,130,124)", "rgb(203,255,252)", "rgb(253,233,255)"], blend: "lighter", gain: 1 },
+  light: { colors: ["rgb(0,130,124)", "rgb(1,77,73)", "rgb(134,48,143)"], blend: "source-over", gain: 1.15 },
+};
 const TAU = Math.PI * 2;
 const CAMERA = 2.6;
 
@@ -118,7 +123,8 @@ export default function ParticleSphere({ className = "", onModeChange }) {
       const cosS = Math.cos(sway);
       const sinS = Math.sin(sway);
 
-      ctx.globalCompositeOperation = "lighter";
+      const palette = PALETTES[document.documentElement.getAttribute("data-theme")] || PALETTES.dark;
+      ctx.globalCompositeOperation = palette.blend;
       let color = -1;
 
       for (let i = 0; i < particles.length; i++) {
@@ -149,9 +155,9 @@ export default function ParticleSphere({ className = "", onModeChange }) {
 
         if (p.color !== color) {
           color = p.color;
-          ctx.fillStyle = COLORS[color];
+          ctx.fillStyle = palette.colors[color];
         }
-        ctx.globalAlpha = (0.16 + depth * 0.74) * twinkle * introEased;
+        ctx.globalAlpha = Math.min(1, (0.16 + depth * 0.74) * twinkle * introEased * palette.gain);
         ctx.beginPath();
         ctx.arc(centerX + x * radius * scale, centerY + y * radius * scale, p.size * (0.55 + depth * 0.9), 0, TAU);
         ctx.fill();
@@ -229,7 +235,13 @@ export default function ParticleSphere({ className = "", onModeChange }) {
       viewObserver.observe(wrap);
     }
 
+    // Repaint on theme change when the loop is not running (reduced motion or off screen).
+    function onThemeChange() {
+      if (!running) render();
+    }
+
     window.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("themechange", onThemeChange);
     document.addEventListener("visibilitychange", onVisibility);
     start();
 
@@ -239,6 +251,7 @@ export default function ParticleSphere({ className = "", onModeChange }) {
       else window.removeEventListener("resize", resize);
       if (viewObserver) viewObserver.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("themechange", onThemeChange);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
