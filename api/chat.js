@@ -24,8 +24,13 @@ const BASE_URL = (
 // Limits that keep one visitor (or a script) from draining the API quota.
 const MAX_MESSAGE_CHARS = 600;
 const MAX_HISTORY = 12; // most recent messages sent to the model
-const MAX_OUTPUT_TOKENS = 1200; // leaves room for models that "think" before answering
-const UPSTREAM_TIMEOUT_MS = 20000;
+// Gemini 3 models always "think" before answering, and that thinking counts
+// toward the output cap. A cap that is too low is spent entirely on thinking
+// and the reply comes back empty, so keep this generous; the system prompt is
+// what keeps the visible answer short.
+const MAX_OUTPUT_TOKENS = 4096;
+const REASONING_EFFORT = process.env.CHAT_REASONING_EFFORT || "low"; // less thinking: faster replies
+const UPSTREAM_TIMEOUT_MS = 25000; // keep below maxDuration in vercel.json
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_MAX_REQUESTS = 20;
 
@@ -56,10 +61,33 @@ function isSameOrigin(req) {
   const origin = req.headers.origin;
   if (!origin) return true; // same-origin GETs and some clients omit it
   try {
-    return new URL(origin).host === req.headers.host;
+    const originHost = new URL(origin).host;
+    return originHost === req.headers.host || originHost === req.headers["x-forwarded-host"];
   } catch (err) {
     return false;
   }
+}
+
+function callModel(messages, signal, tuned) {
+  const body = {
+    model: MODEL,
+    messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
+  };
+  // Optional tuning. Dropped on a retry if the provider rejects the request,
+  // since providers differ in which of these they accept.
+  if (tuned) {
+    body.max_tokens = MAX_OUTPUT_TOKENS;
+    body.reasoning_effort = REASONING_EFFORT;
+  }
+  return fetch(`${BASE_URL}/chat/completions`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${API_KEY}`,
+    },
+    body: JSON.stringify(body),
+    signal,
+  });
 }
 
 function readMessages(body) {
@@ -116,27 +144,25 @@ module.exports = async function handler(req, res) {
   const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
 
   try {
-    const upstream = await fetch(`${BASE_URL}/chat/completions`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
-        max_tokens: MAX_OUTPUT_TOKENS,
-        temperature: 0.3,
-      }),
-      signal: controller.signal,
-    });
+    let upstream = await callModel(messages, controller.signal, true);
+    if (upstream.status === 400) {
+      const text = await upstream.text().catch(() => "");
+      console.error("chat upstream rejected tuned request, retrying plain:", text.slice(0, 500));
+      upstream = await callModel(messages, controller.signal, false);
+    }
 
     if (!upstream.ok) {
-      // Log the provider's status for the Vercel function logs; never send
-      // provider error text to the visitor.
-      console.error("chat upstream error", upstream.status);
+      // The provider's message goes to the Vercel function logs only. The
+      // visitor gets a short code (shown in the browser's network tab) that
+      // says which kind of failure it was: 401/403 bad key, 404 unknown
+      // model, 429 quota.
+      const text = await upstream.text().catch(() => "");
+      console.error("chat upstream error", upstream.status, MODEL, text.slice(0, 500));
       const status = upstream.status === 429 ? 429 : 502;
-      return res.status(status).json({ error: status === 429 ? "rate_limited" : "upstream_error" });
+      return res.status(status).json({
+        error: status === 429 ? "rate_limited" : "upstream_error",
+        detail: `upstream_${upstream.status}`,
+      });
     }
 
     const data = await upstream.json();
@@ -144,13 +170,15 @@ module.exports = async function handler(req, res) {
     const reply = choice && choice.message && typeof choice.message.content === "string" ? choice.message.content.trim() : "";
 
     if (!reply) {
-      console.error("chat upstream returned no text");
-      return res.status(502).json({ error: "empty_reply" });
+      const reason = (choice && choice.finish_reason) || "none";
+      console.error("chat upstream returned no text, finish_reason:", reason);
+      return res.status(502).json({ error: "empty_reply", detail: `finish_${reason}` });
     }
     return res.status(200).json({ reply });
   } catch (err) {
-    console.error("chat request failed", err && err.name);
-    return res.status(504).json({ error: "timeout" });
+    const timedOut = err && err.name === "AbortError";
+    console.error("chat request failed", err && err.name, err && err.message);
+    return res.status(504).json({ error: timedOut ? "timeout" : "network_error" });
   } finally {
     clearTimeout(timeout);
   }
