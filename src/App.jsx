@@ -1,11 +1,13 @@
 import React from 'react';
 import { Navbar, Hero, Marquee } from './navbar_hero';
+import Problems from './problems';
+import Services from './services';
+import SelectedWork from './selected_work';
+import { Process, Faq } from './process';
 import About from './about';
 import Experience from './experience';
-import Services from './services';
 import TechStack from './tech-stack';
-import SelectedWork from './selected_work';
-import Contact, { Footer } from './contact';
+import Contact, { Footer, WhatsAppButton } from './contact';
 import { useSpotlight } from './motion';
 
 function App() {
@@ -17,14 +19,18 @@ function App() {
       <main>
         <Hero />
         <Marquee />
+        <Problems />
+        <Services />
+        <SelectedWork />
+        <Process />
         <About />
         <Experience />
-        <Services />
         <TechStack />
-        <SelectedWork />
+        <Faq />
         <Contact />
       </main>
       <Footer />
+      <WhatsAppButton />
     </>
   );
 }

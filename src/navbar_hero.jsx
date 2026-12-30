@@ -5,11 +5,11 @@ import { Reveal, RevealText, useScrollFrame, clamp } from "./motion";
 import { ABYSS, PLATINUM, SILVER, AQUA, MIST } from "./ui";
 
 export const NAV_LINKS = [
+  { label: "Services", to: "#services" },
+  { label: "Work", to: "#work" },
+  { label: "Process", to: "#process" },
   { label: "About", to: "#about" },
   { label: "Experience", to: "#experience" },
-  { label: "Services", to: "#services" },
-  { label: "Stack", to: "#stack" },
-  { label: "Work", to: "#work" },
   { label: "Contact", to: "#contact" },
 ];
 
@@ -40,7 +40,7 @@ export function Navbar() {
       },
       { rootMargin: "-45% 0px -54% 0px", threshold: 0 }
     );
-    ["top", ...NAV_LINKS.map((l) => l.to.slice(1))].forEach((id) => {
+    ["top", "problems", "stack", "faq", ...NAV_LINKS.map((l) => l.to.slice(1))].forEach((id) => {
       const el = document.getElementById(id);
       if (el) obs.observe(el);
     });
@@ -128,8 +128,8 @@ export function Navbar() {
 }
 
 const HEADLINE = [
-  { t: "Turning business data into dashboards," },
-  { t: "software, and decisions.", c: AQUA },
+  { t: "I build the software and data systems" },
+  { t: "that run your business.", c: AQUA },
 ];
 
 export function Hero() {
@@ -143,15 +143,15 @@ export function Hero() {
         <div>
           <Reveal className="eyebrow" delay={100}>
             <span className="status-dot" />
-            Software Engineer · Data &amp; BI Specialist
+            Software Engineer · Data Engineering · BI
           </Reveal>
 
           <RevealText as="h1" className="h-hero mt-7" parts={HEADLINE} delay={200} stagger={55} />
 
-          <Reveal as="p" className="body-lg mt-8 max-w-md" delay={650}>
-            I build Power BI dashboards, automated reporting systems, web
-            applications, and mobile apps for businesses that need clearer
-            visibility and better tools.
+          <Reveal as="p" className="body-lg mt-8 max-w-lg" delay={650}>
+            Full-stack applications, data pipelines, dashboards, and mobile
+            apps — designed, built, and delivered by one engineer who
+            understands both the software and the data behind it.
           </Reveal>
 
           <Reveal className="mt-10 flex flex-wrap items-center gap-4" delay={780}>
@@ -183,15 +183,15 @@ export function Hero() {
             aria-hidden="true"
           >
             <span className="eyebrow-dot" style={{ background: AQUA }} />
-            {mode === "sphere" ? "Raw data" : "Dashboard"}
+            {mode === "sphere" ? "Scattered data" : "Clear answers"}
           </div>
         </div>
       </div>
 
       <a
-        href="#about"
+        href="#problems"
         className="hidden lg:flex absolute z-10 left-1/2 -translate-x-1/2 bottom-7 flex-col items-center gap-3 label-caps text-[10px]"
-        aria-label="Scroll to about section"
+        aria-label="Scroll to next section"
       >
         Scroll
         <span className="scroll-cue-line" />
@@ -201,14 +201,14 @@ export function Hero() {
 }
 
 const MARQUEE_ITEMS = [
-  "Power BI Dashboards",
-  "Automated Reporting",
-  "Data Modeling",
-  "Web Applications",
+  "Full-Stack Applications",
+  "Data Pipelines",
+  "BI & Reporting",
   "Mobile Apps",
   "Workflow Automation",
-  "SQL & DAX",
-  "ERP & Jira Integration",
+  "API Integrations",
+  "Cloud Deployment",
+  "Data Modeling",
 ];
 
 export function Marquee() {

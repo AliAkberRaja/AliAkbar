@@ -1,7 +1,8 @@
 import React, { useRef } from "react";
-import { GraduationCap, Award } from "lucide-react";
+import { GraduationCap, Award, ArrowUpRight } from "lucide-react";
 import { Reveal, useScrollFrame, prefersReducedMotion, clamp } from "./motion";
 import { SectionHeading, DEEP, SILVER, MIST, AQUA } from "./ui";
+import { POWER_BI_CERT_URL } from "./site";
 
 const ROLES = [
   {
@@ -24,7 +25,8 @@ const ROLES = [
     bullets: [
       "Delivered interactive Power BI dashboards supporting executive and operational decision-making.",
       "Built BI solutions across Budgeting, Contracts, Procurement, Channels, Freelancers, Requisitions and Purchase Orders.",
-      "Extracted and transformed large-scale data from Oracle ERP systems, ensuring data quality and consistency.",
+      "Developed Odoo CRM dashboards consolidating data across CRM modules into unified sales and customer insights.",
+      "Extracted and transformed large-scale data from Oracle ERP systems with Power Query, DAX and Python, ensuring data quality and consistency.",
       "Designed and delivered an end-to-end yacht management system for Phoenix Yacht Management, with backend microservices on .NET 8, EF Core and Azure, and data pipelines via Microsoft Fabric.",
     ],
   },
@@ -54,7 +56,7 @@ const ROLES = [
 ];
 
 const CERTIFICATIONS = [
-  { name: "Power BI Associate", issuer: "Microsoft", year: "2025" },
+  { name: "Power BI Associate", issuer: "Microsoft", year: "2025", url: POWER_BI_CERT_URL },
   { name: "Appian Associate Developer", issuer: "Appian", year: "2024" },
   { name: "Google Cloud Platform Fundamentals", issuer: "Google", year: "2023" },
   { name: "Agile Project Management", issuer: "Atlassian", year: "2023" },
@@ -93,7 +95,7 @@ export default function Experience() {
   return (
     <section id="experience" className="w-full py-24 md:py-36" style={{ background: DEEP }}>
       <div className="max-w-[1440px] mx-auto px-6 md:px-10">
-        <SectionHeading index="02" eyebrow="Experience" parts={HEADING} className="mb-12 md:mb-16" />
+        <SectionHeading index="06" eyebrow="Experience" parts={HEADING} className="mb-12 md:mb-16" />
 
         <div ref={listRef} className="timeline">
           <span className="timeline-track" aria-hidden="true" />
@@ -159,9 +161,23 @@ export default function Experience() {
                     className="flex items-baseline justify-between gap-4 py-3"
                     style={{ borderTop: i === 0 ? "none" : "1px solid var(--hairline)" }}
                   >
-                    <span className="text-[0.95rem]" style={{ color: MIST }}>
-                      {c.name}
-                    </span>
+                    {c.url ? (
+                      <a
+                        href={c.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="link-row text-[0.95rem]"
+                        style={{ color: MIST }}
+                        aria-label={`${c.name} — verify credential`}
+                      >
+                        {c.name}
+                        <ArrowUpRight size={14} strokeWidth={2.25} style={{ color: AQUA }} />
+                      </a>
+                    ) : (
+                      <span className="text-[0.95rem]" style={{ color: MIST }}>
+                        {c.name}
+                      </span>
+                    )}
                     <span className="label-caps text-[10.5px] shrink-0 text-right" style={{ color: SILVER }}>
                       {c.issuer} · {c.year}
                     </span>

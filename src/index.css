@@ -640,6 +640,257 @@ button:hover > .icon-arrow {
   transform: scaleX(1);
 }
 
+.btn-ghost.btn-sm {
+  padding: 11px 15px;
+  font-size: 12px;
+}
+
+/* ───────────── Portrait ───────────── */
+
+.portrait {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--color-liquid-kelp);
+  aspect-ratio: 1 / 1;
+  max-width: 420px;
+}
+.portrait img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 1.2s var(--ease-out);
+}
+.portrait:hover img {
+  transform: scale(1.04);
+}
+/* Teal wash so the studio backdrop sits inside the palette */
+.portrait::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(1, 38, 36, 0) 55%, rgba(1, 38, 36, 0.55) 100%);
+}
+
+/* ───────────── Work filters and live demo ───────────── */
+
+.filter-btn {
+  padding: 10px 16px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--color-silver-mist);
+  border: 1px solid rgba(237, 255, 254, 0.14);
+  transition: color 0.3s ease, background 0.3s ease, border-color 0.3s ease;
+}
+.filter-btn:hover {
+  color: var(--color-platinum);
+  border-color: rgba(237, 255, 254, 0.35);
+}
+.filter-btn.is-active {
+  color: var(--color-liquid-abyss);
+  background: var(--color-aqua);
+  border-color: var(--color-aqua);
+}
+
+.demo-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1140 / 541;
+  min-height: 320px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--color-liquid-kelp);
+}
+.demo-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.demo-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  cursor: pointer;
+  background:
+    radial-gradient(ellipse 60% 70% at 50% 50%, rgba(0, 130, 124, 0.35), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(237, 255, 254, 0.04) 0 1px, transparent 1px 80px),
+    repeating-linear-gradient(0deg, rgba(237, 255, 254, 0.04) 0 1px, transparent 1px 80px);
+}
+.demo-cover:focus-visible {
+  outline-offset: -5px;
+  border-radius: 16px;
+}
+.demo-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+  background: var(--gradient-aurora);
+  color: var(--color-liquid-abyss);
+  transition: transform 0.45s var(--ease-out);
+}
+.demo-cover:hover .demo-play {
+  transform: scale(1.08);
+}
+
+/* ───────────── Process and FAQ ───────────── */
+
+.process-step {
+  border-top: 1px solid var(--hairline);
+  padding-top: 24px;
+}
+
+.faq-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 24px 0;
+  text-align: left;
+  font-size: 1.15rem;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--color-platinum);
+  transition: color 0.3s ease;
+}
+.faq-trigger:hover {
+  color: var(--color-aqua);
+}
+
+/* ───────────── Contact ───────────── */
+
+.contact-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 0;
+  border-top: 1px solid var(--hairline);
+  color: var(--color-silver-mist);
+  transition: color 0.3s ease, padding-left 0.45s var(--ease-out);
+}
+.contact-row:last-of-type {
+  border-bottom: 1px solid var(--hairline);
+}
+.contact-row:hover {
+  color: var(--color-aqua);
+  padding-left: 8px;
+}
+.contact-value {
+  display: block;
+  margin-top: 2px;
+  font-size: 1.05rem;
+  color: var(--color-platinum);
+  word-break: break-word;
+}
+
+.field {
+  display: block;
+}
+.field-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--color-silver-mist);
+}
+.field-input {
+  display: block;
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 1rem;
+  color: var(--color-platinum);
+  color-scheme: dark;
+  background: rgba(1, 29, 28, 0.6);
+  border: 1px solid rgba(237, 255, 254, 0.14);
+  transition: border-color 0.3s ease, background 0.3s ease;
+}
+.field-input::placeholder {
+  color: rgba(187, 199, 198, 0.55);
+}
+.field-input:hover {
+  border-color: rgba(237, 255, 254, 0.3);
+}
+.field-input:focus {
+  outline: none;
+  border-color: var(--color-aqua);
+  background: rgba(1, 29, 28, 0.9);
+}
+textarea.field-input {
+  resize: vertical;
+  min-height: 130px;
+}
+.field-error {
+  min-height: 1.5em;
+  margin: 14px 0;
+  font-size: 0.9rem;
+  color: var(--color-lavender-phosphor);
+}
+
+/* ───────────── Floating WhatsApp button ───────────── */
+
+.whatsapp-fab {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  background: var(--color-aqua);
+  color: var(--color-liquid-abyss);
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(0, 16px, 0) scale(0.9);
+  transition:
+    opacity 0.4s ease,
+    transform 0.5s var(--ease-out),
+    visibility 0s linear 0.5s,
+    background 0.3s ease;
+}
+.whatsapp-fab.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 0.4s ease,
+    transform 0.5s var(--ease-out),
+    visibility 0s linear 0s,
+    background 0.3s ease;
+}
+.whatsapp-fab.is-visible:hover {
+  background: var(--color-platinum);
+  transform: translate3d(0, -3px, 0);
+}
+@media (min-width: 768px) {
+  .whatsapp-fab {
+    right: 28px;
+    bottom: 28px;
+  }
+}
+
 /* ───────────── Reduced motion ───────────── */
 
 @media (prefers-reduced-motion: reduce) {
