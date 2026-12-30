@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React from "react";
 import { BarChart3, FileSpreadsheet, Database, Workflow } from "lucide-react";
 import {
   SiPython,
@@ -13,90 +13,76 @@ import {
   SiGooglecloud,
   SiAppian,
 } from "react-icons/si";
+import { Reveal } from "./motion";
+import { SectionHeading, DEEP, MIST } from "./ui";
 
-const DEEP = "#011d1c";
-const PLATINUM = "#ffffff";
-const SILVER = "#bbc7c6";
-const MIST = "#edfffe";
-
-function useInView() {
-  const ref = useRef(null);
-  const [inView, setInView] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setInView(true);
-          obs.disconnect();
-        }
-      },
-      { threshold: 0.15 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-  return [ref, inView];
-}
-
-const TOOLS = [
-  { label: "Power BI", Icon: BarChart3 },
-  { label: "Excel", Icon: FileSpreadsheet },
-  { label: "SQL", Icon: Database },
-  { label: "Power Query", Icon: Workflow },
-  { label: "Python", Icon: SiPython },
-  { label: "Laravel", Icon: SiLaravel },
-  { label: "Flutter", Icon: SiFlutter },
-  { label: "React", Icon: SiReact },
-  { label: "Node.js", Icon: SiNodedotjs },
-  { label: ".NET", Icon: SiDotnet },
-  { label: "MySQL", Icon: SiMysql },
-  { label: "Firebase", Icon: SiFirebase },
-  { label: "Oracle", Icon: Database },
-  { label: "Jira", Icon: SiJira },
-  { label: "Appian", Icon: SiAppian },
-  { label: "Google Cloud", Icon: SiGooglecloud },
+const GROUPS = [
+  {
+    label: "Data & BI",
+    tools: [
+      { label: "Power BI", Icon: BarChart3 },
+      { label: "Power Query", Icon: Workflow },
+      { label: "SQL", Icon: Database },
+      { label: "Excel", Icon: FileSpreadsheet },
+      { label: "Python", Icon: SiPython },
+      { label: "Oracle", Icon: Database },
+    ],
+  },
+  {
+    label: "Web & Backend",
+    tools: [
+      { label: "Laravel", Icon: SiLaravel },
+      { label: "React", Icon: SiReact },
+      { label: "Node.js", Icon: SiNodedotjs },
+      { label: ".NET", Icon: SiDotnet },
+      { label: "MySQL", Icon: SiMysql },
+    ],
+  },
+  {
+    label: "Mobile, Cloud & Workflow",
+    tools: [
+      { label: "Flutter", Icon: SiFlutter },
+      { label: "Firebase", Icon: SiFirebase },
+      { label: "Google Cloud", Icon: SiGooglecloud },
+      { label: "Appian", Icon: SiAppian },
+      { label: "Jira", Icon: SiJira },
+    ],
+  },
 ];
 
+const HEADING = [{ t: "Technologies I build" }, { t: "with, day to day.", c: MIST }];
+
 export default function TechStack() {
-  const [headRef, headIn] = useInView();
-
   return (
-    <section id="stack" className="w-full py-24 md:py-32" style={{ background: DEEP, color: PLATINUM }}>
+    <section id="stack" className="w-full py-24 md:py-36" style={{ background: DEEP }}>
       <div className="max-w-[1440px] mx-auto px-6 md:px-10">
-        <div ref={headRef} className={`fade-up ${headIn ? "in" : ""} max-w-2xl mb-14 md:mb-16`}>
-          <div className="label-caps text-[12px] mb-5 flex items-center gap-2" style={{ color: SILVER }}>
-            <span style={{ display: "inline-block", width: 6, height: 6, borderRadius: "50%", background: "#00827c" }} />
-            Toolbox
-          </div>
-          <h2 className="font-display text-[2.1rem] leading-[1.05] sm:text-[2.6rem] font-medium" style={{ letterSpacing: "-0.02em" }}>
-            Technologies I build{" "}
-            <span style={{ color: MIST }}>with, day to day</span>.
-          </h2>
-        </div>
+        <SectionHeading index="04" eyebrow="Toolbox" parts={HEADING} className="mb-12 md:mb-16" />
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4">
-          {TOOLS.map((tool, i) => (
-            <ToolCard key={tool.label} tool={tool} delay={`${0.03 * i}s`} inView={headIn} />
+        <div>
+          {GROUPS.map((group) => (
+            <div
+              key={group.label}
+              className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-5 md:gap-10 py-8 md:py-10"
+              style={{ borderTop: "1px solid var(--hairline)" }}
+            >
+              <Reveal className="label-caps text-[12px] md:pt-5" style={{ color: MIST }}>
+                {group.label}
+              </Reveal>
+
+              <ul className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 md:gap-4">
+                {group.tools.map(({ label, Icon }, i) => (
+                  <Reveal as="li" key={label} delay={i * 60}>
+                    <div className="tool-chip">
+                      <Icon size={22} className="tool-icon" aria-hidden="true" />
+                      <span>{label}</span>
+                    </div>
+                  </Reveal>
+                ))}
+              </ul>
+            </div>
           ))}
         </div>
       </div>
     </section>
-  );
-}
-
-function ToolCard({ tool, delay, inView }) {
-  const { label, Icon } = tool;
-  return (
-    <div
-      className={`card-surface tool-card fade-up ${inView ? "in" : ""} flex flex-col items-center justify-center gap-3 py-7 px-3 text-center`}
-      style={{ transitionDelay: delay }}
-    >
-      <Icon size={28} className="tool-icon" style={{ color: MIST }} />
-      <span className="label-caps text-[10px]" style={{ color: SILVER }}>
-        {label}
-      </span>
-    </div>
   );
 }

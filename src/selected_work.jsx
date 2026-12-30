@@ -1,31 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, ChevronDown, ShieldCheck } from "lucide-react";
-
-const DEEP = "#011d1c";
-const PLATINUM = "#ffffff";
-const SILVER = "#bbc7c6";
-const MIST = "#edfffe";
-
-function useInView() {
-  const ref = useRef(null);
-  const [inView, setInView] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setInView(true);
-          obs.disconnect();
-        }
-      },
-      { threshold: 0.15 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-  return [ref, inView];
-}
+import React, { useState } from "react";
+import { Plus, ShieldCheck } from "lucide-react";
+import { Reveal } from "./motion";
+import { SectionHeading, ABYSS, MIST, AQUA } from "./ui";
 
 const PROJECTS = [
   {
@@ -99,166 +75,138 @@ const PROJECTS = [
     ],
     value:
       "A consolidated view of security activity across multiple data sources, helping stakeholders identify trends, investigate incidents and monitor security responses centrally.",
-    users:
-      "Information security executives, specialists, analysts, testing/audit teams",
+    users: "Information security executives, specialists, analysts, testing/audit teams",
   },
 ];
 
+const HEADING = [{ t: "Dashboards built for" }, { t: "real business questions.", c: MIST }];
+
 export default function SelectedWork() {
-  const [headRef, headIn] = useInView();
   const [openSlug, setOpenSlug] = useState(null);
 
   return (
-    <section id="work" className="w-full py-24 md:py-32" style={{ background: DEEP, color: PLATINUM }}>
+    <section id="work" className="w-full py-24 md:py-36" style={{ background: ABYSS }}>
       <div className="max-w-[1440px] mx-auto px-6 md:px-10">
-        <div ref={headRef} className={`fade-up ${headIn ? "in" : ""} max-w-2xl mb-14 md:mb-16`}>
-          <div className="label-caps text-[12px] mb-5 flex items-center gap-2" style={{ color: SILVER }}>
-            <span style={{ display: "inline-block", width: 6, height: 6, borderRadius: "50%", background: "#00827c" }} />
-            Selected Work
-          </div>
-          <h2 className="font-display text-[2.1rem] leading-[1.05] sm:text-[2.6rem] font-medium" style={{ letterSpacing: "-0.02em" }}>
-            Dashboards built for{" "}
-            <span style={{ color: MIST }}>real business questions</span>.
-          </h2>
-          <p className="font-body mt-5 text-[1.02rem] leading-relaxed" style={{ color: SILVER }}>
-            Professional projects delivered in enterprise environments,
-            anonymized to remove company names and confidential data.
-          </p>
-        </div>
+        <SectionHeading index="05" eyebrow="Selected Work" parts={HEADING} className="mb-12 md:mb-16">
+          Professional projects delivered in enterprise environments,
+          anonymized to remove company names and confidential data.
+        </SectionHeading>
 
         <div className="flex flex-col gap-5 md:gap-6">
           {PROJECTS.map((p, i) => {
             const isOpen = openSlug === p.slug;
             return (
-              <ProjectCard
-                key={p.slug}
-                project={p}
-                isOpen={isOpen}
-                delay={`${0.05 + i * 0.08}s`}
-                onToggle={() => setOpenSlug(isOpen ? null : p.slug)}
-              />
+              <Reveal key={p.slug} delay={i * 80}>
+                <ProjectCard
+                  project={p}
+                  number={String(i + 1).padStart(2, "0")}
+                  isOpen={isOpen}
+                  onToggle={() => setOpenSlug(isOpen ? null : p.slug)}
+                />
+              </Reveal>
             );
           })}
         </div>
 
-        <div
-          className={`fade-up ${headIn ? "in" : ""} mt-10 rounded-2xl p-7 md:p-8 flex flex-col md:flex-row md:items-center md:justify-between gap-4`}
-          style={{ border: "1px dashed rgba(237,255,254,0.18)", transitionDelay: "0.3s" }}
+        <Reveal
+          className="mt-6 p-7 md:p-9 flex flex-col md:flex-row md:items-center gap-3 md:gap-8"
+          style={{ border: "1px dashed rgba(237,255,254,0.18)", borderRadius: 16 }}
         >
-          <div>
-            <span className="label-caps text-[11px]" style={{ color: SILVER }}>
-              Coming soon
-            </span>
-            <p className="font-body text-[0.95rem] mt-2" style={{ color: SILVER }}>
-              Web application and mobile app case studies will be added here.
-            </p>
-          </div>
-        </div>
+          <span className="label-caps text-[11px] shrink-0" style={{ color: AQUA }}>
+            Coming soon
+          </span>
+          <p className="body-md">Web application and mobile app case studies will be added here.</p>
+        </Reveal>
       </div>
     </section>
   );
 }
 
-function ProjectCard({ project, isOpen, delay, onToggle }) {
-  const [ref, inView] = useInView();
+function ProjectCard({ project, number, isOpen, onToggle }) {
+  const panelId = `case-${project.slug}`;
 
   return (
-    <div ref={ref} className={`card-surface fade-up ${inView ? "in" : ""} overflow-hidden`} style={{ transitionDelay: delay }}>
+    <article className="card is-interactive spot overflow-hidden">
       <button
+        type="button"
         onClick={onToggle}
-        className="w-full text-left p-7 md:p-8 flex flex-col md:flex-row md:items-start gap-6 md:gap-10"
+        className="w-full text-left p-7 md:p-10 grid grid-cols-1 md:grid-cols-[64px_1fr_auto] gap-5 md:gap-8 items-start"
         aria-expanded={isOpen}
+        aria-controls={panelId}
       >
-        <div className="flex-1">
-          <div className="flex items-center gap-2 mb-4">
-            <ShieldCheck size={14} strokeWidth={2.25} style={{ color: "#cbfffc" }} />
-            <span className="label-caps text-[11px]" style={{ color: "#cbfffc" }}>
-              Professional Project — Anonymized
-            </span>
-          </div>
+        <span className="label-caps text-[13px] md:pt-2" style={{ color: AQUA }}>
+          {number}
+        </span>
 
-          <h3 className="font-display text-[1.35rem] md:text-[1.5rem] font-medium mb-3">
-            {project.title}
-          </h3>
-          <p className="font-body text-[0.98rem] leading-relaxed mb-5 max-w-2xl" style={{ color: SILVER }}>
-            {project.summary}
-          </p>
-
-          <div className="flex flex-wrap gap-2">
+        <span className="block">
+          <span className="flex items-center gap-2 mb-4 label-caps text-[11px]">
+            <ShieldCheck size={14} strokeWidth={2.25} style={{ color: AQUA }} />
+            Professional Project — Anonymized
+          </span>
+          <span className="block h-card text-[1.5rem] md:text-[2rem]">{project.title}</span>
+          <span className="block body-md mt-4 max-w-2xl">{project.summary}</span>
+          <span className="flex flex-wrap gap-2 mt-6">
             {project.tags.map((t) => (
-              <span key={t} className="tag-pill px-3 py-1.5 rounded-full">
+              <span key={t} className="tag">
                 {t}
               </span>
             ))}
-          </div>
-        </div>
+          </span>
+        </span>
 
-        <div className="flex items-center gap-2 shrink-0 font-label text-[12px] font-medium" style={{ color: PLATINUM }}>
+        <span className="flex items-center gap-3 shrink-0 label-caps text-[11.5px]" style={{ color: MIST }}>
           {isOpen ? "Hide details" : "View case study"}
-          <ChevronDown size={16} strokeWidth={2.25} className={`chevron ${isOpen ? "open" : ""}`} />
-        </div>
+          <span className={`arrow-btn toggle-icon ${isOpen ? "open" : ""}`}>
+            <Plus size={16} strokeWidth={2.25} />
+          </span>
+        </span>
       </button>
 
-      <div className={`detail-panel ${isOpen ? "open" : ""}`}>
-        <div className="detail-inner">
+      <div id={panelId} className={`collapse-panel ${isOpen ? "open" : ""}`}>
+        <div className="collapse-inner">
           <div
-            className="px-7 md:px-8 pb-8 pt-2 grid grid-cols-1 md:grid-cols-2 gap-8"
-            style={{ borderTop: "1px solid rgba(237,255,254,0.08)" }}
+            className="collapse-fade mx-7 md:mx-10 py-8 md:py-10 grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-8"
+            style={{ borderTop: "1px solid var(--hairline)" }}
           >
-            <div>
-              <DetailLabel>Business Problem</DetailLabel>
-              <p className="font-body text-[0.95rem] leading-relaxed mb-6" style={{ color: SILVER }}>
-                {project.problem}
-              </p>
-
-              <DetailLabel>Solution</DetailLabel>
-              <p className="font-body text-[0.95rem] leading-relaxed mb-6" style={{ color: SILVER }}>
-                {project.solution}
-              </p>
-
-              <DetailLabel>Data Source</DetailLabel>
-              <p className="font-body text-[0.95rem] leading-relaxed" style={{ color: SILVER }}>
-                {project.dataSource}
-              </p>
+            <div className="flex flex-col gap-7">
+              <Detail label="Business Problem">{project.problem}</Detail>
+              <Detail label="Solution">{project.solution}</Detail>
+              <Detail label="Data Source">{project.dataSource}</Detail>
             </div>
 
-            <div>
-              <DetailLabel>Key Features</DetailLabel>
-              <ul className="mb-6">
-                {project.features.map((f) => (
-                  <li key={f} className="font-body text-[0.95rem] leading-relaxed flex items-start gap-2 mb-1.5" style={{ color: SILVER }}>
-                    <span style={{ color: "#cbfffc", marginTop: "2px" }}>—</span>
-                    {f}
-                  </li>
-                ))}
-              </ul>
-
-              <DetailLabel>Business Value</DetailLabel>
-              <p className="font-body text-[0.95rem] leading-relaxed mb-6" style={{ color: SILVER }}>
-                {project.value}
-              </p>
-
-              <DetailLabel>Users</DetailLabel>
-              <p className="font-body text-[0.95rem] leading-relaxed" style={{ color: SILVER }}>
-                {project.users}
-              </p>
+            <div className="flex flex-col gap-7">
+              <div>
+                <div className="label-caps text-[11px] mb-3" style={{ color: MIST }}>
+                  Key Features
+                </div>
+                <ul className="flex flex-col gap-2">
+                  {project.features.map((f) => (
+                    <li key={f} className="body-md flex items-start gap-3">
+                      <span aria-hidden="true" style={{ color: AQUA }}>
+                        —
+                      </span>
+                      <span>{f}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <Detail label="Business Value">{project.value}</Detail>
+              <Detail label="Users">{project.users}</Detail>
             </div>
-          </div>
-
-          <div className="px-7 md:px-8 pb-7 flex items-center gap-2 font-label text-[11px]" style={{ color: SILVER }}>
-            <ArrowUpRight size={13} strokeWidth={2.25} />
-            Dashboard screenshots to be added
           </div>
         </div>
       </div>
-    </div>
+    </article>
   );
 }
 
-function DetailLabel({ children }) {
+function Detail({ label, children }) {
   return (
-    <div className="label-caps text-[11px] mb-2" style={{ color: SILVER }}>
-      {children}
+    <div>
+      <div className="label-caps text-[11px] mb-3" style={{ color: MIST }}>
+        {label}
+      </div>
+      <p className="body-md">{children}</p>
     </div>
   );
 }

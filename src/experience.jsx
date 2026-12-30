@@ -1,31 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef } from "react";
 import { GraduationCap, Award } from "lucide-react";
-
-const DEEP = "#011d1c";
-const PLATINUM = "#ffffff";
-const SILVER = "#bbc7c6";
-const MIST = "#edfffe";
-
-function useInView() {
-  const ref = useRef(null);
-  const [inView, setInView] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setInView(true);
-          obs.disconnect();
-        }
-      },
-      { threshold: 0.15 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-  return [ref, inView];
-}
+import { Reveal, useScrollFrame, prefersReducedMotion, clamp } from "./motion";
+import { SectionHeading, DEEP, SILVER, MIST, AQUA } from "./ui";
 
 const ROLES = [
   {
@@ -78,115 +54,138 @@ const ROLES = [
 ];
 
 const CERTIFICATIONS = [
-  "Power BI Associate — Microsoft (2025)",
-  "Appian Associate Developer — Appian (2024)",
-  "Google Cloud Platform Fundamentals — Google (2023)",
-  "Agile Project Management — Atlassian (2023)",
-  "Meta Social Media Marketing — Meta (2023)",
-  "Master Laravel — Udemy (2023)",
+  { name: "Power BI Associate", issuer: "Microsoft", year: "2025" },
+  { name: "Appian Associate Developer", issuer: "Appian", year: "2024" },
+  { name: "Google Cloud Platform Fundamentals", issuer: "Google", year: "2023" },
+  { name: "Agile Project Management", issuer: "Atlassian", year: "2023" },
+  { name: "Meta Social Media Marketing", issuer: "Meta", year: "2023" },
+  { name: "Master Laravel", issuer: "Udemy", year: "2023" },
 ];
 
+const HEADING = [{ t: "Four years, four roles," }, { t: "one throughline.", c: MIST }];
+
 export default function Experience() {
-  const [headRef, headIn] = useInView();
+  const listRef = useRef(null);
+  const fillRef = useRef(null);
+
+  // The timeline line fills as the list scrolls past the middle of the screen,
+  // and each role's marker lights up when the line reaches it.
+  useScrollFrame(() => {
+    const list = listRef.current;
+    const fill = fillRef.current;
+    if (!list || !fill) return;
+
+    const rect = list.getBoundingClientRect();
+    const trackHeight = Math.max(1, rect.height - 20);
+    const vh = window.innerHeight || document.documentElement.clientHeight;
+    const progress = prefersReducedMotion() ? 1 : clamp((vh * 0.62 - (rect.top + 10)) / trackHeight);
+
+    fill.style.transform = `scaleY(${progress})`;
+
+    const reached = progress * trackHeight;
+    const items = list.querySelectorAll(".timeline-item");
+    items.forEach((item) => {
+      // 41px dot offset + half its height, minus the track's 10px top inset.
+      item.classList.toggle("is-active", item.offsetTop + 36 <= reached + 1);
+    });
+  });
 
   return (
-    <section id="experience" className="w-full py-24 md:py-32" style={{ background: DEEP, color: PLATINUM }}>
+    <section id="experience" className="w-full py-24 md:py-36" style={{ background: DEEP }}>
       <div className="max-w-[1440px] mx-auto px-6 md:px-10">
-        <div ref={headRef} className={`fade-up ${headIn ? "in" : ""} max-w-2xl mb-14 md:mb-16`}>
-          <div className="label-caps text-[12px] mb-5 flex items-center gap-2" style={{ color: SILVER }}>
-            <span style={{ display: "inline-block", width: 6, height: 6, borderRadius: "50%", background: "#00827c" }} />
-            Experience
-          </div>
-          <h2 className="font-display text-[2.1rem] leading-[1.05] sm:text-[2.6rem] font-medium" style={{ letterSpacing: "-0.02em" }}>
-            Four years, four roles,{" "}
-            <span style={{ color: MIST }}>one throughline</span>.
-          </h2>
-        </div>
+        <SectionHeading index="02" eyebrow="Experience" parts={HEADING} className="mb-12 md:mb-16" />
 
-        <div className="flex flex-col gap-5 md:gap-6">
-          {ROLES.map((role, i) => (
-            <RoleCard key={role.company} role={role} delay={`${0.05 + i * 0.07}s`} />
+        <div ref={listRef} className="timeline">
+          <span className="timeline-track" aria-hidden="true" />
+          <span ref={fillRef} className="timeline-fill" aria-hidden="true" />
+          <ol>
+          {ROLES.map((role) => (
+            <li key={role.company} className="timeline-item">
+              <span className="timeline-dot" aria-hidden="true" />
+              <Reveal className="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-4 md:gap-10">
+                <div>
+                  <div className="label-caps text-[11.5px] pt-1">{role.period}</div>
+                  {role.current && (
+                    <span
+                      className="mt-3 inline-flex items-center gap-2 px-2.5 py-1 label-caps text-[10px]"
+                      style={{ background: "rgba(0,130,124,0.2)", color: AQUA, borderRadius: 6 }}
+                    >
+                      <span className="status-dot" style={{ width: 5, height: 5 }} />
+                      Current
+                    </span>
+                  )}
+                </div>
+
+                <div>
+                  <h3 className="h-card role-title text-[1.3rem] md:text-[1.5rem]">{role.title}</h3>
+                  <div className="label-caps text-[12px] mt-2 mb-5" style={{ color: AQUA }}>
+                    {role.company}
+                  </div>
+                  <ul className="flex flex-col gap-2.5 max-w-3xl">
+                    {role.bullets.map((b) => (
+                      <li key={b} className="body-md flex items-start gap-3">
+                        <span aria-hidden="true" style={{ color: "rgba(237,255,254,0.35)" }}>
+                          —
+                        </span>
+                        <span>{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </Reveal>
+            </li>
           ))}
+          </ol>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-14 md:mt-16">
-          <InfoBlock inView={headIn} delay="0.1s" icon={<GraduationCap size={20} strokeWidth={2} />} title="Education">
-            <p className="font-body text-[0.95rem] leading-relaxed" style={{ color: SILVER }}>
-              Bachelor of Science, Software Engineering
-              <br />
-              Riphah International University — GPA 3.78/4.0
-              <br />
-              <span style={{ color: SILVER, opacity: 0.7 }}>Sep 2019 — July 2023</span>
-            </p>
-          </InfoBlock>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6 mt-16 md:mt-20">
+          <Reveal className="flex">
+            <InfoCard icon={<GraduationCap size={20} strokeWidth={2} />} title="Education">
+              <div className="h-card text-[1.15rem]">Bachelor of Science, Software Engineering</div>
+              <p className="body-md mt-2">Riphah International University</p>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2 mt-6 label-caps text-[11px]">
+                <span>Sep 2019 — July 2023</span>
+                <span style={{ color: MIST }}>GPA 3.78 / 4.0</span>
+              </div>
+            </InfoCard>
+          </Reveal>
 
-          <InfoBlock inView={headIn} delay="0.16s" icon={<Award size={20} strokeWidth={2} />} title="Certifications">
-            <div className="flex flex-col gap-2">
-              {CERTIFICATIONS.map((c) => (
-                <span key={c} className="font-body text-[0.92rem]" style={{ color: SILVER }}>
-                  {c}
-                </span>
-              ))}
-            </div>
-          </InfoBlock>
+          <Reveal className="flex" delay={100}>
+            <InfoCard icon={<Award size={20} strokeWidth={2} />} title="Certifications">
+              <ul>
+                {CERTIFICATIONS.map((c, i) => (
+                  <li
+                    key={c.name}
+                    className="flex items-baseline justify-between gap-4 py-3"
+                    style={{ borderTop: i === 0 ? "none" : "1px solid var(--hairline)" }}
+                  >
+                    <span className="text-[0.95rem]" style={{ color: MIST }}>
+                      {c.name}
+                    </span>
+                    <span className="label-caps text-[10.5px] shrink-0 text-right" style={{ color: SILVER }}>
+                      {c.issuer} · {c.year}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </InfoCard>
+          </Reveal>
         </div>
       </div>
     </section>
   );
 }
 
-function RoleCard({ role, delay }) {
-  const [ref, inView] = useInView();
+function InfoCard({ icon, title, children }) {
   return (
-    <div
-      ref={ref}
-      className={`card-surface fade-up ${inView ? "in" : ""} p-7 md:p-8 grid grid-cols-1 md:grid-cols-[168px_1fr] gap-4 md:gap-8`}
-      style={{ transitionDelay: delay }}
-    >
-      <div className="label-caps text-[11.5px]" style={{ color: SILVER }}>
-        {role.period}
-        {role.current && (
-          <span
-            className="ml-2 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] uppercase tracking-wide normal-case"
-            style={{ background: "rgba(0,130,124,0.18)", color: "#cbfffc" }}
-          >
-            <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#00827c", display: "inline-block" }} />
-            Current
-          </span>
-        )}
-      </div>
-
-      <div>
-        <h3 className="font-display text-[1.2rem] font-medium mb-0.5">
-          {role.title}
-        </h3>
-        <div className="label-caps text-[12px] mb-4" style={{ color: "#cbfffc" }}>
-          {role.company}
-        </div>
-        <ul className="flex flex-col gap-2">
-          {role.bullets.map((b) => (
-            <li key={b} className="font-body text-[0.94rem] leading-relaxed flex items-start gap-2" style={{ color: SILVER }}>
-              <span style={{ color: "rgba(237,255,254,0.35)", marginTop: "2px" }}>—</span>
-              {b}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
-function InfoBlock({ inView, delay, icon, title, children }) {
-  return (
-    <div className={`card-surface fade-up ${inView ? "in" : ""} p-7 md:p-8`} style={{ transitionDelay: delay }}>
-      <div className="flex items-center gap-3 mb-4">
-        <div
-          className="flex items-center justify-center rounded-xl"
-          style={{ width: 40, height: 40, background: "rgba(3,81,75,0.5)", color: "#ffffff" }}
-        >
+    <div className="card spot w-full p-7 md:p-9">
+      <div className="flex items-center gap-3 mb-6">
+        <span className="icon-tile" style={{ width: 40, height: 40 }}>
           {icon}
-        </div>
-        <h3 className="font-display text-[1.1rem] font-medium">{title}</h3>
+        </span>
+        <h3 className="label-caps text-[12px]" style={{ color: MIST }}>
+          {title}
+        </h3>
       </div>
       {children}
     </div>
