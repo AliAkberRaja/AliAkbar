@@ -19,9 +19,27 @@ const { SYSTEM_PROMPT } = require("./_knowledge");
 // with a trailing space is rejected by the provider.
 const API_KEY = (process.env.CHAT_API_KEY || process.env.GEMINI_API_KEY || "").trim().replace(/^["']+|["']+$/g, "");
 const MODEL = process.env.CHAT_MODEL || "gemini-3.8-flash";
-const BASE_URL = (
-  process.env.CHAT_BASE_URL || "https://generativelanguage.googleapis.com/v1beta/openai"
-).replace(/\/+$/, "");
+const DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
+const BASE_URL = (process.env.CHAT_BASE_URL || DEFAULT_BASE_URL).replace(/\/+$/, "");
+
+// Models tried in order when the one before is overloaded or unavailable.
+// Free-tier models are shared capacity and regularly answer "503 overloaded"
+// at busy times, so one model alone is not dependable.
+// Override with CHAT_FALLBACK_MODELS (comma-separated; empty string for none).
+const FALLBACK_MODELS = (
+  process.env.CHAT_FALLBACK_MODELS !== undefined
+    ? process.env.CHAT_FALLBACK_MODELS
+    : BASE_URL === DEFAULT_BASE_URL
+      ? "gemini-3.5-flash-lite,gemini-3.1-flash-lite"
+      : ""
+)
+  .split(",")
+  .map((m) => m.trim())
+  .filter((m) => m && m !== MODEL);
+const MODELS = [MODEL, ...FALLBACK_MODELS];
+
+// Statuses that mean "this model can't serve right now", so the next is worth trying.
+const TRY_NEXT_STATUSES = new Set([404, 429, 500, 502, 503, 504]);
 
 // Limits that keep one visitor (or a script) from draining the API quota.
 const MAX_MESSAGE_CHARS = 600;
@@ -70,9 +88,9 @@ function isSameOrigin(req) {
   }
 }
 
-function callModel(messages, signal, tuned) {
+function callModel(model, messages, signal, tuned) {
   const body = {
-    model: MODEL,
+    model,
     messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
   };
   // Optional tuning. Dropped on a retry if the provider rejects the request,
@@ -146,23 +164,29 @@ module.exports = async function handler(req, res) {
   const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
 
   try {
-    let upstream = await callModel(messages, controller.signal, true);
-    if (upstream.status === 400) {
-      const text = await upstream.text().catch(() => "");
-      console.error("chat upstream rejected tuned request, retrying plain:", text.slice(0, 500));
-      upstream = await callModel(messages, controller.signal, false);
+    let upstream = null;
+    for (const model of MODELS) {
+      upstream = await callModel(model, messages, controller.signal, true);
+      if (upstream.status === 400) {
+        const text = await upstream.text().catch(() => "");
+        console.error("chat: tuned request rejected, retrying plain:", model, text.slice(0, 300));
+        upstream = await callModel(model, messages, controller.signal, false);
+      }
+      if (upstream.ok || !TRY_NEXT_STATUSES.has(upstream.status)) break;
+
+      // The provider's message goes to the Vercel function logs only.
+      const text = await upstream.clone().text().catch(() => "");
+      console.error("chat: model unavailable, trying next:", model, upstream.status, text.slice(0, 300));
     }
 
     if (!upstream.ok) {
-      // The provider's message goes to the Vercel function logs only. The
-      // visitor gets a short code (shown in the browser's network tab) that
-      // says which kind of failure it was: 401/403 bad key, 404 unknown
-      // model, 429 quota.
+      // The visitor gets a short code saying which kind of failure it was:
+      // 400/401/403 bad key, 404 unknown model, 429 quota, 503 overloaded.
       const text = await upstream.text().catch(() => "");
-      console.error("chat upstream error", upstream.status, MODEL, text.slice(0, 500));
-      const status = upstream.status === 429 ? 429 : 502;
-      return res.status(status).json({
-        error: status === 429 ? "rate_limited" : "upstream_error",
+      console.error("chat: all models failed", upstream.status, text.slice(0, 500));
+      const busy = upstream.status === 429 || upstream.status === 503;
+      return res.status(busy ? 429 : 502).json({
+        error: busy ? "rate_limited" : "upstream_error",
         detail: `upstream_${upstream.status}`,
       });
     }

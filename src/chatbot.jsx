@@ -16,7 +16,7 @@ const SUGGESTIONS = [
 ];
 
 const ERROR_TEXT = {
-  rate_limited: "I'm getting a lot of questions right now. Please try again in a few minutes, or message Ali directly.",
+  rate_limited: "I'm a bit overloaded right now. Please try again in a minute, or message Ali directly.",
   default: "Sorry, I couldn't answer that just now. Please try again, or message Ali directly.",
 };
 
